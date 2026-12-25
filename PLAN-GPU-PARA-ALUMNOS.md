@@ -1,83 +1,102 @@
-# Plan: GPU real para los alumnos del curso
+# Plan: GPU real para los alumnos del curso (v2)
 
 Proyecto: `gpu-engineering-on-kubernetes`
-Estado: borrador para revisar si es viable.
+Estado: borrador. Falta la prueba de red.
 
 ## 1. El problema
 
 El curso corre en Iximiuz Labs. Esa plataforma no ofrece GPUs.
-Los módulos 1 a 4 funcionan sin GPU (simulados con KWOK). Los módulos 5 a 8 necesitan una GPU real.
+Los módulos 1 a 5 funcionan sin GPU (simulados con KWOK). Los módulos 6 a 8 necesitan una GPU real.
 
 ## 2. Idea central
 
-Dividir el curso en dos partes.
-
 | Parte | Módulos | Dónde corre | GPU real |
 |---|---|---|---|
-| Tier 1 | 1 a 4 | Iximiuz Labs (simulado) | No |
-| Tier 2 | 5 a 8 | Clúster GPU externo, tuyo | Sí |
+| Tier 1 | 1 a 5 | Iximiuz Labs (simulado) | No |
+| Tier 2 | 6 a 8 | Clúster GPU externo, tuyo | Sí |
 
 El alumno sigue en Iximiuz. Desde ahí usa `kubectl` contra el clúster externo.
 
-## 3. Opciones comparadas
+## 3. Dos vías: NVIDIA y AMD
+
+El curso hoy enseña solo NVIDIA. Se agrega una vía AMD.
+
+| Tema | Vía NVIDIA | Vía AMD |
+|---|---|---|
+| GPU | L4 (24 GB) en GCP | MI300X en AMD Developer Cloud |
+| Instalador en Kubernetes | NVIDIA GPU Operator | AMD GPU Operator |
+| Recurso en el nodo | `nvidia.com/gpu` | `amd.com/gpu` |
+| Métricas | DCGM | AMD Device Metrics Exporter |
+| Partir la GPU | MIG (solo A100/H100) | Modos de partición (CPX/SPX) |
+| Inferencia | vLLM (CUDA) | vLLM (ROCm) |
+
+Qué es común y se enseña una sola vez: Kueue, Volcano, KWOK, cuotas, Grafana, alertas.
+Qué cambia: módulos 5 (métricas), 6 (operador y partición) y 7 (vLLM).
+
+Regla: la vía NVIDIA es la principal. La vía AMD es un camino paralelo en los módulos 5 a 7.
+
+## 4. Correcciones respecto a la v1
+
+1. Tier 1 es módulos 1 a 5, no 1 a 4.
+2. La L4 no tiene MIG. La lección `3.lesson-mig-partition-a100` pide A100. Se hace como demo en vivo o con una A100 aparte.
+3. El GPU Operator de NVIDIA no sirve en GPU AMD. La vía AMD necesita sus propias lecciones.
+4. El kubeconfig del alumno dura poco (token con caducidad).
+
+## 5. Opciones comparadas
 
 | # | Opción | Costo | Esfuerzo | Riesgo |
 |---|---|---|---|---|
-| 1 | Clúster GPU compartido, abierto solo en horas de clase | Bajo | Medio | Medio |
-| 2 | Cada alumno crea su GPU con Terraform, se apaga sola | Medio | Medio | Costo por alumno |
+| 1 | Clúster GPU compartido, solo en horas de clase | Bajo | Medio | Medio |
+| 2 | Cada alumno crea su GPU con Terraform | Medio | Medio | Costo por alumno |
 | 3 | Demo en vivo y resultados pregrabados | Casi cero | Bajo | Menos práctica |
-| 4 | Mover todo a otra plataforma (Brev, RunPod, Colab) | Variable | Alto | Perder Iximiuz |
+| 4 | Mover todo a otra plataforma | Variable | Alto | Perder Iximiuz |
 
-## 4. Recomendación: opción 1
+## 6. Recomendación: opción 1
 
-- Un nodo con GPU. Dos candidatos:
-  - NVIDIA L4 en GCP (ya está en el diseño del curso, menos de 10 USD por sesión).
-  - AMD MI300X en AMD Developer Cloud (créditos del programa AMD).
-- Cada alumno recibe:
-  - Un namespace propio.
-  - Un archivo kubeconfig con permisos solo sobre ese namespace.
-- Kueue pone cuotas de GPU por alumno.
-- El nodo se prende solo en la sesión y se apaga al terminar.
-- Esto es el mismo ejercicio del módulo 8 (capstone), así que enseña y resuelve a la vez.
+- NVIDIA: GKE en GCP, 1 nodo `g2-standard-4` con 1 L4. Escala a cero cuando nadie lo usa.
+- AMD: 1 nodo MI300X en AMD Developer Cloud, prendido solo en sesión.
+- Cada alumno: un namespace, un kubeconfig con token que caduca, una cuota de 1 GPU.
+- Kueue pone la fila de GPU entre alumnos.
+- Tope de gasto con alerta de presupuesto.
 
-## 5. Qué hay que revisar antes (bloqueantes)
+Terraform de la vía NVIDIA: `terraform/gpu-cluster/` (ver su `README.md`).
 
-- [ ] Los labs de Iximiuz pueden salir a internet hacia un API de Kubernetes externo.
+## 7. Bloqueantes por revisar
+
+- [ ] Los labs de Iximiuz salen a internet hacia un API de Kubernetes externo.
 - [ ] Los términos de AMD Developer Cloud permiten compartir la GPU con alumnos.
-- [ ] El kubeconfig de alumno es de solo lectura fuera de su namespace.
-- [ ] Hay un tope de gasto y un apagado automático del nodo.
+- [ ] El kubeconfig de alumno solo toca su namespace.
+- [ ] Hay un tope de gasto y apagado automático.
+- [ ] La cuota de GPU de GCP (L4) está aprobada en el proyecto.
 
-## 6. Prueba de viabilidad (30 minutos)
+## 8. Prueba de viabilidad de red (30 minutos)
 
 1. Crea un lab sencillo en Iximiuz.
 2. Copia ahí un kubeconfig de prueba de un clúster externo.
-3. Corre este comando:
-
-```
-kubectl get nodes
-```
-
+3. Corre `kubectl get nodes`.
 4. Si lista los nodos, la opción 1 es viable.
-5. Si falla por red, usa la opción 3 para los módulos 5 a 7 y la opción 1 solo para el capstone.
+5. Si falla por red, usa la opción 3 para los módulos 6 y 7, y la opción 1 solo para el capstone.
 
-## 7. Plan de trabajo
+## 9. Plan de trabajo
 
 | Paso | Qué | Estado |
 |---|---|---|
 | 1 | Prueba de viabilidad de red | Pendiente |
 | 2 | Preguntar a Iximiuz por salida a internet | Pendiente |
 | 3 | Leer términos de créditos AMD | Pendiente |
-| 4 | Clúster con 1 nodo GPU con Terraform | Pendiente |
-| 5 | Namespaces, kubeconfig y cuotas con Kueue | Pendiente |
-| 6 | Apagado automático y tope de gasto | Pendiente |
-| 7 | Probar con 1 alumno | Pendiente |
+| 4 | Clúster con 1 nodo L4 con Terraform | Escrito, sin aplicar |
+| 5 | Namespaces, kubeconfig y cuotas (`student-access.sh`) | Escrito, sin probar |
+| 6 | Kueue sobre el clúster | Pendiente |
+| 7 | Apagado automático y tope de gasto | Parcial (escala a cero + presupuesto) |
+| 8 | Vía AMD: clúster, lecciones y pruebas | Pendiente |
+| 9 | Probar con 1 alumno | Pendiente |
 
-## 8. Plan B si la red falla
+## 10. Plan B si la red falla
 
-- Módulos 5 a 7: demo en vivo y resultados pregrabados.
+- Módulos 6 a 7: demo en vivo y resultados pregrabados.
 - Capstone: sesión en vivo con el clúster compartido.
 
-## 9. Comparación NVIDIA y AMD (para el programa de AMD)
+## 11. Comparación NVIDIA y AMD (para el programa de AMD)
 
 Correr el módulo 7 (vLLM) en las dos GPUs y medir:
 
@@ -88,4 +107,4 @@ Correr el módulo 7 (vLLM) en las dos GPUs y medir:
 | Pasos para instalar | ? | ? |
 | Problemas encontrados | ? | ? |
 
-Ese cuadro es lo que se puede enviar como proyecto destacado al AMD AI Developer Program.
+Nota: L4 y MI300X son GPUs de tamaño muy distinto. Mide también un modelo que quepa en las dos y di el tamaño en el cuadro.

@@ -1,0 +1,3 @@
+project_id      = "my-gcp-project-id"
+billing_account = ""   # e.g. "01ABCD-234EFG-567HIJ" to enable the budget alert
+budget_usd      = 20
