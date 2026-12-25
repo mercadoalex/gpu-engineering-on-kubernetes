@@ -61,12 +61,42 @@ Regla: la vía NVIDIA es la principal. La vía AMD es un camino paralelo en los 
 
 Terraform de la vía NVIDIA: `terraform/gpu-cluster/` (ver su `README.md`).
 
+## 6b. Decisión: cada alumno practica MIG en su propia A100
+
+Hallazgo: para activar MIG hay que ser administrador del nodo. Un kubeconfig limitado a un namespace NO alcanza.
+Por eso el clúster compartido sirve para los módulos 6 y 7 (L4), pero no para MIG.
+
+Para MIG: una VM A100 por alumno, con su propio k3s de un solo nodo. El alumno es admin de ahí.
+
+Cómo pasa la señal desde Iximiuz (de más simple a más segura):
+
+| # | Vía | Simple | Seguro | Nota |
+|---|---|---|---|---|
+| A | `kubectl` directo al API (puerto 6443) de la VM | Sí | Medio | Firewall solo a la IP del lab. Token propio. |
+| B | VPN privada (Tailscale, llave efímera por alumno) | Sí | Alto | Sin puertos abiertos. Hay que probar que corra en el lab. |
+| C | SSH a la VM | Sí | Medio | Alumno trabaja dentro de la VM. Pierde el flujo de Iximiuz. |
+
+Recomendado: B. Plan B de la B: A.
+
+Controles de costo y seguridad:
+- La VM se borra sola a las N horas (`max_run_duration` + `DELETE`). Por defecto 3 h.
+- Spot por defecto. Una VM por alumno, nombre y etiqueta con el alumno.
+- Un botón "pedir GPU" (después): un servicio pequeño que corre Terraform con el nombre del alumno.
+- Precio del curso debe cubrir: ~3 h x costo A100 por alumno (estimado 4 a 12 USD, a verificar).
+- Cuota de A100 en GCP: una por alumno a la vez. Hay que pedirla con tiempo.
+
+Terraform de la VM: `terraform/gpu-student-vm/`.
+
+Pendiente: imagen pre-horneada (driver, k3s e imágenes del GPU Operator) para que la VM esté lista en minutos.
+
 ## 7. Bloqueantes por revisar
 
 - [ ] Los labs de Iximiuz salen a internet hacia un API de Kubernetes externo.
 - [ ] Los términos de AMD Developer Cloud permiten compartir la GPU con alumnos.
 - [ ] El kubeconfig de alumno solo toca su namespace.
 - [ ] Hay un tope de gasto y apagado automático.
+- [ ] Tailscale (o similar) corre dentro de un lab de Iximiuz.
+- [ ] Cuota de A100 suficiente para los alumnos a la vez.
 - [ ] La cuota de GPU de GCP (L4) está aprobada en el proyecto.
 
 ## 8. Prueba de viabilidad de red (30 minutos)
@@ -89,7 +119,10 @@ Terraform de la vía NVIDIA: `terraform/gpu-cluster/` (ver su `README.md`).
 | 6 | Kueue sobre el clúster | Pendiente |
 | 7 | Apagado automático y tope de gasto | Parcial (escala a cero + presupuesto) |
 | 8 | Vía AMD: clúster, lecciones y pruebas | Pendiente |
-| 9 | Probar con 1 alumno | Pendiente |
+| 9 | VM A100 por alumno para MIG (`gpu-student-vm`) | Escrito, sin aplicar |
+| 10 | Imagen pre-horneada para la VM A100 | Pendiente |
+| 11 | Botón o servicio para pedir GPU | Pendiente |
+| 12 | Probar con 1 alumno | Pendiente |
 
 ## 10. Plan B si la red falla
 

@@ -1,0 +1,52 @@
+# One A100 VM for ONE student. The student is admin of their own single-node
+# k3s cluster, so they can turn MIG on and partition the GPU.
+# The VM deletes itself after ttl_hours (max_run_duration + DELETE).
+
+resource "google_compute_firewall" "api" {
+  name          = "gpu-student-${var.student}-api"
+  network       = "default"
+  source_ranges = [var.allowed_cidr]
+  target_tags   = ["gpu-student-${var.student}"]
+
+  allow {
+    protocol = "tcp"
+    ports    = ["6443"]
+  }
+}
+
+resource "google_compute_instance" "vm" {
+  name         = "gpu-student-${var.student}"
+  zone         = var.zone
+  machine_type = var.machine_type
+  tags         = ["gpu-student-${var.student}"]
+
+  boot_disk {
+    initialize_params {
+      image = var.boot_image
+      size  = 200
+    }
+  }
+
+  network_interface {
+    network = "default"
+    access_config {}
+  }
+
+  scheduling {
+    provisioning_model          = var.spot ? "SPOT" : "STANDARD"
+    preemptible                 = var.spot
+    automatic_restart           = false
+    on_host_maintenance         = "TERMINATE"
+    instance_termination_action = "DELETE"
+    max_run_duration {
+      seconds = var.ttl_hours * 3600
+    }
+  }
+
+  metadata_startup_script = file("${path.module}/startup.sh")
+
+  labels = {
+    course  = "gpu-k8s"
+    student = var.student
+  }
+}
