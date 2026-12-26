@@ -17,6 +17,10 @@ updatedAt: 2026-10-04
 cover: __static__/cover.png
 ---
 
+> **Important: the GPU machines are for this course only.**
+> You may NOT use the course VMs or GPUs for any activity that is not directly part of this course. No exceptions.
+> Breaking this rule ends your GPU access and may cancel your course account. See [Real GPU fair-use rules](#real-gpu-fair-use-rules-read-before-module-6).
+
 ## The GPU is the engine of the AI era
 
 Every chatbot you've talked to, every image a model has generated, every recommendation feed, every self-driving demo, every protein-folding breakthrough — all of it runs on GPUs. The models get the headlines, but the GPUs do the work. They are the physical substrate the entire AI boom is built on.
