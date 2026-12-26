@@ -5,7 +5,9 @@
 #   3. the student's A100 VM (own Terraform workspace), with the gpu key
 #   4. print the lab key, to give the student privately
 #
-# Usage: ./new-student.sh ana [ttl_hours]
+# Usage: ./new-student.sh ana [ttl_hours] [--extra]
+#        Caps: 1-4 h per VM, 4 h per day, 8 h per course (hours.log).
+#        --extra lets the instructor go past the day/course cap on purpose.
 #        ./new-student.sh ana --no-vm   free test: rules + keys only, no VM.
 #           Prints the gpu key too, to use on a stand-in machine.
 # Needs: jq, terraform, gcloud ADC login, and a Tailscale API access token.
@@ -13,15 +15,43 @@ set -euo pipefail
 cd "$(dirname "$0")"
 NAME="${1:?student name, lowercase, e.g. ana}"
 NO_VM=0
+EXTRA=0
 TTL=3
 for a in "${@:2}"; do
   case "$a" in
     --no-vm) NO_VM=1 ;;
+    --extra) EXTRA=1 ;;
     *) TTL="$a" ;;
   esac
 done
+MAX_PER_VM=4
+MAX_PER_DAY=4
+MAX_PER_COURSE=8
 PROJECT_ID="${GCP_PROJECT:-gpu-course-mercadoalex-26}"
 [[ "$NAME" =~ ^[a-z0-9-]{2,20}$ ]] || { echo "Name must be 2-20 chars: a-z 0-9 -"; exit 1; }
+
+# Hour caps. Checked BEFORE anything is created or charged.
+if [ "$NO_VM" = 0 ]; then
+  [[ "$TTL" =~ ^[0-9]+$ ]] && [ "$TTL" -ge 1 ] && [ "$TTL" -le "$MAX_PER_VM" ] \
+    || { echo "ttl_hours must be 1 to $MAX_PER_VM."; exit 1; }
+  touch hours.log
+  TODAY=$(date +%F)
+  USED_TODAY=$(awk -v d="$TODAY" -v n="$NAME" '$1==d && $2==n {s+=$3} END {print s+0}' hours.log)
+  USED_TOTAL=$(awk -v n="$NAME" '$2==n {s+=$3} END {print s+0}' hours.log)
+  echo "$NAME: used today ${USED_TODAY}h of ${MAX_PER_DAY}h, course ${USED_TOTAL}h of ${MAX_PER_COURSE}h, asking ${TTL}h."
+  if [ "$EXTRA" = 0 ]; then
+    [ $((USED_TODAY + TTL)) -le "$MAX_PER_DAY" ] || { echo "Over the daily cap. Nothing done. Use --extra only on purpose."; exit 1; }
+    [ $((USED_TOTAL + TTL)) -le "$MAX_PER_COURSE" ] || { echo "Over the course cap. Nothing done. Use --extra only on purpose."; exit 1; }
+  else
+    echo "--extra: going past the cap on purpose."
+  fi
+  # One VM per student at a time.
+  if (cd ../terraform/gpu-student-vm && terraform init -input=false >/dev/null && terraform workspace select "$NAME" >/dev/null 2>&1 \
+      && terraform state list 2>/dev/null | grep -q google_compute_instance.vm); then
+    echo "$NAME already has a VM in Terraform state. Run ./remove-student.sh $NAME first (it may have expired already)."
+    exit 1
+  fi
+fi
 
 if [ -z "${TS_API_KEY:-}" ]; then
   read -r -s -p "Tailscale API access token (tskey-api-..., hidden): " TS_API_KEY; echo
@@ -59,6 +89,8 @@ terraform workspace select -or-create "$NAME" >/dev/null
 TF_VAR_tailscale_auth_key="$GPU_KEY" terraform apply -input=false -auto-approve \
   -var "project_id=$PROJECT_ID" -var "student=$NAME" -var "ttl_hours=$TTL"
 unset GPU_KEY
+# Count the full TTL: the VM may run that long even if the student stops early.
+echo "$TODAY $NAME $TTL $([ "$EXTRA" = 1 ] && echo extra)" >> ../../tailscale/hours.log
 
 # 4. Hand-off
 echo

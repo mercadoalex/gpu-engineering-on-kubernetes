@@ -15,6 +15,10 @@ variable "ttl_hours" {
   type        = number
   default     = 3
   description = "The VM deletes itself after this many hours. Hard stop."
+  validation {
+    condition     = var.ttl_hours >= 1 && var.ttl_hours <= 4 && floor(var.ttl_hours) == var.ttl_hours
+    error_message = "ttl_hours must be a whole number from 1 to 4 (course cap per session)."
+  }
 }
 
 variable "machine_type" {

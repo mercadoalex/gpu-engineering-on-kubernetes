@@ -313,7 +313,9 @@ Efecto en el costo: con los topes, el peor caso por alumno es 8 h, unos 10 USD e
 
 Uso indebido dentro de la VM (por ejemplo minar criptomonedas): no se puede bloquear del todo, porque la VM necesita salir a internet para bajar imágenes y modelos. Se controla con los topes de tiempo, las métricas de DCGM y las reglas del curso.
 
-Pendiente: escribir el timer de apagado por inactividad y quitar la cuenta de servicio de la VM de forma explícita en Terraform.
+Hecho (2026-12-26): tope por VM de 1 a 4 h (validación en Terraform), 4 h por día y 8 h por curso (`tailscale/new-student.sh`, registro en `tailscale/hours.log`, fuera de git), y 1 VM por alumno a la vez. `--extra` deja al instructor pasar el tope a propósito. Se cuenta el TTL completo.
+
+Pendiente: el timer de apagado por inactividad y quitar la cuenta de servicio de la VM de forma explícita en Terraform.
 
 ## 19. Minería y uso fuera del curso (borrador)
 
@@ -328,7 +330,7 @@ Pendiente: escribir el timer de apagado por inactividad y quitar la cuenta de se
 | Capa | Medida | Fuerza | Estado |
 |---|---|---|---|
 | Reglas | Reglas de uso al inicio del curso, con cancelación | Media | Hecho (`course-1/index.md`) |
-| Tiempo | Tope por VM, día y curso | Alta | Hecho (TTL) / Pendiente (tope por día) |
+| Tiempo | Tope por VM, día y curso | Alta | Hecho en modo A (TTL 1-4 h en Terraform; 4 h/día y 8 h/curso en `new-student.sh` con `hours.log`) |
 | Sin root | El alumno no tiene `sudo`. MIG se cambia con la etiqueta del nodo (`nvidia.com/mig.config`), que aplica el MIG Manager del GPU Operator. | Alta | Pendiente |
 | Solo imágenes del curso | Política de admisión (ValidatingAdmissionPolicy) que el alumno no puede borrar: solo imágenes de una lista, sin pods privilegiados. | Alta | Pendiente |
 | Red | Bloquear salida a puertos típicos de minería (3333, 4444, 5555, 7777, 14444…) | Baja (se puede usar 443) | Pendiente |
