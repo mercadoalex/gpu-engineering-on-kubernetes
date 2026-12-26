@@ -57,6 +57,16 @@ if [ -z "${TS_API_KEY:-}" ]; then
   read -r -s -p "Tailscale API access token (tskey-api-..., hidden): " TS_API_KEY; echo
   [ -n "$TS_API_KEY" ] || { echo "Empty token. Nothing done."; exit 1; }
 fi
+# Clean and check the token: a wrong paste (auth key, extra text, hidden
+# characters) gives confusing 401 or HTTP/2 PROTOCOL_ERROR answers.
+TS_API_KEY=$(printf '%s' "$TS_API_KEY" | tr -d '[:space:]')
+[[ "$TS_API_KEY" =~ ^tskey-api-[A-Za-z0-9-]+$ ]] || {
+  case "$TS_API_KEY" in
+    tskey-auth-*) echo "That is an auth key (tskey-auth-...). Paste the API access token (tskey-api-...).";;
+    *) echo "That does not look like a Tailscale API access token. It must start with tskey-api- and have only letters, numbers and dashes.";;
+  esac
+  exit 1
+}
 export TS_API_KEY
 
 # 1. Tags and rules
@@ -66,7 +76,7 @@ grep -qx "$NAME" students.txt || echo "$NAME" >> students.txt
 
 # 2. Keys
 make_key() { # $1 = tag suffix (lab|gpu)
-  curl -fsS -H "Authorization: Bearer $TS_API_KEY" -H "Content-Type: application/json" \
+  curl -fsS --retry 2 -H "Authorization: Bearer $TS_API_KEY" -H "Content-Type: application/json" \
     -d "{\"description\":\"stu-$NAME-$1\",\"expirySeconds\":86400,\"capabilities\":{\"devices\":{\"create\":{\"reusable\":false,\"ephemeral\":true,\"preauthorized\":true,\"tags\":[\"tag:stu-$NAME-$1\"]}}}}" \
     https://api.tailscale.com/api/v2/tailnet/-/keys | jq -r .key
 }

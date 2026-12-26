@@ -39,11 +39,13 @@ if [ "${1:-}" != "--apply" ]; then
 fi
 
 : "${TS_API_KEY:?Set TS_API_KEY (Tailscale API access token, starts with tskey-api-)}"
+TS_API_KEY=$(printf '%s' "$TS_API_KEY" | tr -d '[:space:]')
+[[ "$TS_API_KEY" =~ ^tskey-api-[A-Za-z0-9-]+$ ]] || { echo "TS_API_KEY does not look like an API access token (tskey-api-...)."; exit 1; }
 API=https://api.tailscale.com/api/v2/tailnet/-
 echo "Validating policy..."
-curl -fsS -H "Authorization: Bearer $TS_API_KEY" -H "Content-Type: application/json" \
+curl -fsS --retry 2 -H "Authorization: Bearer $TS_API_KEY" -H "Content-Type: application/json" \
   -d "$POLICY" "$API/acl/validate" | jq -e '(.message // "") == ""' >/dev/null \
   || { echo "Policy is NOT valid. Nothing changed."; exit 1; }
-curl -fsS -H "Authorization: Bearer $TS_API_KEY" -H "Content-Type: application/json" \
+curl -fsS --retry 2 -H "Authorization: Bearer $TS_API_KEY" -H "Content-Type: application/json" \
   -d "$POLICY" "$API/acl" >/dev/null
 echo "Policy applied for: ${NAMES:-<no students>}"
