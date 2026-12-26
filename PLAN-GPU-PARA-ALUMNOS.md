@@ -144,3 +144,23 @@ Correr el módulo 7 (vLLM) en las dos GPUs y medir:
 | Problemas encontrados | ? | ? |
 
 Nota: L4 y MI300X son GPUs de tamaño muy distinto. Mide también un modelo que quepa en las dos y di el tamaño en el cuadro.
+
+## 12. Chips alternativos (sin casarse con uno)
+
+Regla: NVIDIA es la vía principal. Otro chip entra si es más barato y tiene operador para Kubernetes.
+
+| Chip | Dónde se renta | Operador en Kubernetes | Entrenar | Inferencia | Estado |
+|---|---|---|---|---|---|
+| NVIDIA L4 / A100 | GCP y otras | GPU Operator | Sí | Sí | Vía principal |
+| AMD MI300X | AMD Developer Cloud | AMD GPU Operator | Sí | Sí | En prueba |
+| Qualcomm Cloud AI 100 | AWS (instancias DL2q) | Poco común, por investigar | No | Sí | Por investigar |
+
+Los datos de otros chips son de memoria. Verifica precio y soporte antes de decidir.
+
+Criterio para sumar un chip, con números:
+1. Costo por hora.
+2. Pasos para instalar.
+3. Tokens por segundo en vLLM u otro motor.
+4. Existe operador o plugin para Kubernetes.
+
+Diseño: cada vía vive en su carpeta de Terraform. El túnel (Tailscale) y las cuotas son iguales para todas.

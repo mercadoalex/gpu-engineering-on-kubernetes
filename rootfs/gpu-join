@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Join the private tunnel to your own GPU VM. Run: gpu-join
+set -euo pipefail
+read -r -s -p "Paste your Tailscale key (hidden): " KEY
+echo
+[ -n "$KEY" ] || { echo "Empty key. Nothing done."; exit 1; }
+sudo tailscale up --auth-key "$KEY" --hostname "lab-$(hostname)-$RANDOM" --accept-dns=false
+unset KEY
+tailscale status

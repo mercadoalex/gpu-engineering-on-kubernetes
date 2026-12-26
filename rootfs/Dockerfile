@@ -75,6 +75,18 @@ RUN curl -fsSL https://github.com/kubernetes-sigs/kwok/releases/download/${KWOKC
 RUN curl -fsSL https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz \
     | tar -xz --strip-components=1 -C /usr/local/bin linux-amd64/helm
 
+# ── Tailscale (private tunnel to the student's own GPU VM) ───────────────────
+# Only the PROGRAM is baked in. NO auth key is baked: the student pastes a
+# short-lived key at lab start (see rootfs/gpu-join). tailscaled stays logged out.
+RUN curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg \
+      -o /usr/share/keyrings/tailscale-archive-keyring.gpg && \
+    curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list \
+      -o /etc/apt/sources.list.d/tailscale.list && \
+    apt-get update && apt-get install -y --no-install-recommends tailscale && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+COPY rootfs/gpu-join /usr/local/bin/gpu-join
+RUN chmod +x /usr/local/bin/gpu-join
+
 # ── SSH ───────────────────────────────────────────────────────────────────────
 RUN mkdir -p /var/run/sshd && \
     ssh-keygen -A && \
