@@ -87,15 +87,18 @@ Controles de costo y seguridad:
 
 Terraform de la VM: `terraform/gpu-student-vm/`.
 
+Tailscale se instala en la imagen del playground (rootfs), no lo instala el alumno. La llave NO va en la imagen: se da por alumno al empezar.
+
 Pendiente: imagen pre-horneada (driver, k3s e imágenes del GPU Operator) para que la VM esté lista en minutos.
 
 ## 7. Bloqueantes por revisar
 
-- [ ] Los labs de Iximiuz salen a internet hacia un API de Kubernetes externo.
+- [x] Los labs de Iximiuz salen a internet y al puerto 6443 (probado 2026-12-26).
+- [x] El lab tiene `/dev/net/tun` y puede bajar el instalador de Tailscale (probado 2026-12-26).
+- [ ] `tailscale up` conecta de verdad desde el lab.
 - [ ] Los términos de AMD Developer Cloud permiten compartir la GPU con alumnos.
 - [ ] El kubeconfig de alumno solo toca su namespace.
 - [ ] Hay un tope de gasto y apagado automático.
-- [ ] Tailscale (o similar) corre dentro de un lab de Iximiuz.
 - [ ] Cuota de A100 suficiente para los alumnos a la vez.
 - [ ] La cuota de GPU de GCP (L4) está aprobada en el proyecto.
 
