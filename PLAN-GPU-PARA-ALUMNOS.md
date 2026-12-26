@@ -164,3 +164,11 @@ Criterio para sumar un chip, con números:
 4. Existe operador o plugin para Kubernetes.
 
 Diseño: cada vía vive en su carpeta de Terraform. El túnel (Tailscale) y las cuotas son iguales para todas.
+
+## 13. Estado de GCP (2026-12-26)
+
+- Proyecto: `gpu-course-mercadoalex-26`, con su propia cuenta de facturación.
+- Cuotas en `us-central1`: CPUs 200, L4 1 (normal y spot), A100 0.
+- Pedidas el 2026-12-26 (pendientes): A100 spot = 1 (`a100-spot-uscentral1`) y A100 normal = 1 (`a100-ondemand-uscentral1`).
+- Ver el estado: `gcloud beta quotas preferences describe a100-spot-uscentral1 --project=gpu-course-mercadoalex-26`. Cuando `grantedValue` pase de 0 a 1, se aprobó.
+- Pendiente: `gcloud auth application-default login` antes de usar Terraform (las credenciales ADC caducaron).
