@@ -48,4 +48,4 @@ curl -fsS --retry 2 -H "Authorization: Bearer $TS_API_KEY" -H "Content-Type: app
   || { echo "Policy is NOT valid. Nothing changed."; exit 1; }
 curl -fsS --retry 2 -H "Authorization: Bearer $TS_API_KEY" -H "Content-Type: application/json" \
   -d "$POLICY" "$API/acl" >/dev/null
-echo "Policy applied for: ${NAMES:-<no students>}"
+echo "Policy applied for: $(printf '%s ' $NAMES)"
