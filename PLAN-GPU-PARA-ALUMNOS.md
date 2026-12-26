@@ -95,7 +95,7 @@ Pendiente: imagen pre-horneada (driver, k3s e imágenes del GPU Operator) para q
 
 - [x] Los labs de Iximiuz salen a internet y al puerto 6443 (probado 2026-12-26).
 - [x] El lab tiene `/dev/net/tun` y puede bajar el instalador de Tailscale (probado 2026-12-26).
-- [ ] `tailscale up` conecta de verdad desde el lab.
+- [x] `tailscale up` conecta desde el lab (probado 2026-12-26; hubo que arrancar `tailscaled` a mano).
 - [ ] Los términos de AMD Developer Cloud permiten compartir la GPU con alumnos.
 - [ ] El kubeconfig de alumno solo toca su namespace.
 - [ ] Hay un tope de gasto y apagado automático.

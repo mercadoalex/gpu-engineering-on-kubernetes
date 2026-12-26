@@ -85,7 +85,7 @@ RUN curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg \
     apt-get update && apt-get install -y --no-install-recommends tailscale && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 COPY rootfs/gpu-join /usr/local/bin/gpu-join
-RUN chmod +x /usr/local/bin/gpu-join
+RUN chmod +x /usr/local/bin/gpu-join && systemctl enable tailscaled
 
 # ── SSH ───────────────────────────────────────────────────────────────────────
 RUN mkdir -p /var/run/sshd && \

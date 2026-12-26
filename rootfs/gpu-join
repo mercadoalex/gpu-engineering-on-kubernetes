@@ -4,6 +4,6 @@ set -euo pipefail
 read -r -s -p "Paste your Tailscale key (hidden): " KEY
 echo
 [ -n "$KEY" ] || { echo "Empty key. Nothing done."; exit 1; }
-sudo tailscale up --auth-key "$KEY" --hostname "lab-$(hostname)-$RANDOM" --accept-dns=false
+sudo systemctl start tailscaled; sudo tailscale up --auth-key "$KEY" --hostname "lab-$(hostname)-$RANDOM" --accept-dns=false
 unset KEY
 tailscale status
