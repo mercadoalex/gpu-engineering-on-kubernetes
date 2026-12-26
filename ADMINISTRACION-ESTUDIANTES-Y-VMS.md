@@ -91,6 +91,8 @@ El primero es para los comandos `gcloud`. Los otros tres son para Terraform.
 
 **Importante:** las VMs de alumnos usan esta red. Si no existe, `new-student.sh` falla.
 
+Estado: **creada el 2026-12-26** (`subnetwork = gpu-students-us-central1`). No hay que repetirlo.
+
 ```
 cd "/Users/alexmarket/Desktop/Projects/Courses & Training/K8s_gpu_lab/terraform/gpu-network" && terraform init && terraform apply -var project_id=gpu-course-mercadoalex-26
 ```
@@ -448,13 +450,13 @@ Google cobra por hora de VM, no por uso de GPU. Minar no sube el precio por hora
 
 Probado el 2026-12-26:
 
+- Red `gpu-students` creada (3 recursos).
 - Lab de Iximiuz → Tailscale → VM A100 → k3s → `kubectl get nodes` desde el lab.
 - MIG activo y 7 partes `1g.5gb`.
 - Topes de horas (con un registro de prueba).
 
 Escrito pero **sin probar**:
 
-- Red `gpu-students` (falta `terraform apply`, sección 4.1).
 - Reglas de Tailscale por alumno y `new-student.sh` / `remove-student.sh` completos.
 - `gpu-join` que espera la VM y trae el kubeconfig solo.
 - Imagen del lab con Tailscale (falta `make build`).
