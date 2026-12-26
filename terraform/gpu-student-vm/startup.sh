@@ -15,7 +15,9 @@ fi
 curl -fsSL https://tailscale.com/install.sh | sh
 KEY=$(curl -s -H "$H" "$MD/instance/attributes/ts-key" || true)
 if [ -n "$KEY" ]; then
-  tailscale up --auth-key "$KEY" --hostname "gpu-$(hostname)" --ssh --accept-dns=false
+  # A bad key must not stop the rest of the setup.
+  timeout 60 tailscale up --auth-key "$KEY" --hostname "gpu-$(hostname)" --ssh --accept-dns=false \
+    || echo "TAILSCALE FAILED: check the key (must start with tskey-auth-)"
 fi
 
 # Single-node cluster. The student is admin here, so MIG can be turned on.
