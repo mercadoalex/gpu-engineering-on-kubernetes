@@ -315,7 +315,7 @@ Uso indebido dentro de la VM (por ejemplo minar criptomonedas): no se puede bloq
 
 Hecho (2026-12-26): tope por VM de 1 a 4 h (validación en Terraform), 4 h por día y 8 h por curso (`tailscale/new-student.sh`, registro en `tailscale/hours.log`, fuera de git), y 1 VM por alumno a la vez. `--extra` deja al instructor pasar el tope a propósito. Se cuenta el TTL completo.
 
-Pendiente: el timer de apagado por inactividad y quitar la cuenta de servicio de la VM de forma explícita en Terraform.
+Escrito (2026-12-26), falta probar en VM real: apagado por inactividad (`gpu-idle.timer`: lab desconectado y GPU al 0 % por 20 min, con 30 min de gracia tras arrancar) y VM sin cuenta de servicio (comentado en `main.tf`; revisar con `gcloud compute instances describe ... --format="value(serviceAccounts)"`).
 
 ## 19. Minería y uso fuera del curso (borrador)
 

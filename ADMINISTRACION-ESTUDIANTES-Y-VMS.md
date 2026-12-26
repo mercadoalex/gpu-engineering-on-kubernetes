@@ -273,10 +273,15 @@ Si la VM se borró sola por tiempo, igual corre `remove-student.sh` antes de cre
 | Por curso | 8 h | `new-student.sh` |
 | VMs a la vez | 1 por alumno | `new-student.sh` |
 | Vida real de la VM | igual al TTL | Google la borra (`max_run_duration` + `DELETE`). Nadie lo puede cambiar desde la VM, ni con root. |
+| Apagado por inactividad | 20 min | Si el lab del alumno está desconectado Y la GPU al 0 % por 20 min, la VM se apaga. No cuenta los primeros 30 min tras arrancar. |
 
 Los valores están arriba en `tailscale/new-student.sh` (`MAX_PER_VM`, `MAX_PER_DAY`, `MAX_PER_COURSE`).
 
 Se cuenta **el TTL completo**, aunque el alumno termine antes.
+
+Una VM apagada por inactividad queda en estado `TERMINATED`. Ya no cobra GPU ni CPU, solo el disco (centavos por hora). Bórrala con `remove-student.sh`. El reloj de Google (`max_run_duration`) no corre mientras está apagada.
+
+Ver si una VM se apagó por inactividad (como admin, dentro de la VM): `journalctl -t gpu-idle`.
 
 ### 7.2 Pasar el tope a propósito
 
@@ -466,8 +471,7 @@ Escrito pero **sin probar**:
 
 Pendiente:
 
-2. Apagado por inactividad (GPU al 0 % por 30 min).
-3. Quitar la cuenta de servicio de la VM de forma explícita en Terraform.
+2. Probar en una VM real el apagado por inactividad y que la VM no tenga cuenta de servicio (escrito el 2026-12-26).
 4. Imagen de VM pre-horneada: driver, MIG activo, imágenes y modelos listos (quita 2 reinicios y la descarga).
 5. Quitar root y SSH al alumno (plan, sección 20). Hoy el alumno tiene `sudo` y usa el kubeconfig de admin.
 6. Modo B (código por correo, broker) y modo C (identidad de Iximiuz), más adelante.

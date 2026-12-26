@@ -45,8 +45,13 @@ resource "google_compute_instance" "vm" {
     }
   }
 
+  # No service_account block on purpose: the VM gets NO Google identity, so
+  # nobody on it (not even root) can call Google Cloud APIs, extend its
+  # lifetime, or create VMs. Check: gcloud compute instances describe
+  # gpu-student-NAME --format="value(serviceAccounts)" must print nothing.
+
   metadata = {
-    ts-key = var.tailscale_auth_key
+    ts-key = var.tailscale_auth_key # one-use key, useless after first boot
   }
 
   metadata_startup_script = file("${path.module}/startup.sh")

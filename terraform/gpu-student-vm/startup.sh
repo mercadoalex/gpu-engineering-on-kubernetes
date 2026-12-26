@@ -35,4 +35,56 @@ echo 'student ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/student
 # Single-node cluster, reachable on the Tailscale IP.
 TSIP=$(tailscale ip -4 2>/dev/null | head -1 || true)
 curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--write-kubeconfig-mode 644 ${TSIP:+--tls-san $TSIP}" sh -
+
+# Idle shutdown. Every 5 min: if the student's lab is offline in Tailscale AND
+# the GPU is at 0 %, for IDLE_MIN minutes in a row, the VM powers off.
+# A grace period after boot gives the student time to run gpu-join.
+# Power-off stops GPU and CPU charges at once; the small disk charge stays
+# until remove-student.sh deletes the VM.
+cat > /usr/local/bin/gpu-idle-check <<'IDLE'
+#!/usr/bin/env bash
+set -uo pipefail
+IDLE_MIN=20
+GRACE_MIN=30
+STATE=/var/lib/gpu-idle-since
+UP_MIN=$(( $(cut -d. -f1 /proc/uptime) / 60 ))
+[ "$UP_MIN" -lt "$GRACE_MIN" ] && { rm -f "$STATE"; exit 0; }
+
+LAB_ONLINE=$(tailscale status --json 2>/dev/null \
+  | jq -r '[.Peer[]? | select(.Online == true) | select((.Tags // []) | any(endswith("-lab")))] | length' 2>/dev/null || echo 0)
+GPU_BUSY=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | awk '$1>0{b=1} END{print b+0}')
+
+if [ "${LAB_ONLINE:-0}" -gt 0 ] || [ "${GPU_BUSY:-0}" -gt 0 ]; then
+  rm -f "$STATE"; exit 0
+fi
+[ -f "$STATE" ] || { date +%s > "$STATE"; exit 0; }
+IDLE_FOR=$(( ( $(date +%s) - $(cat "$STATE") ) / 60 ))
+logger -t gpu-idle "lab offline and GPU idle for ${IDLE_FOR} min"
+if [ "$IDLE_FOR" -ge "$IDLE_MIN" ]; then
+  logger -t gpu-idle "powering off after ${IDLE_FOR} min idle"
+  shutdown -h now
+fi
+IDLE
+chmod +x /usr/local/bin/gpu-idle-check
+apt-get install -y jq >/dev/null 2>&1 || true
+
+cat > /etc/systemd/system/gpu-idle.service <<'UNIT'
+[Unit]
+Description=Power off the course GPU VM when idle
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/gpu-idle-check
+UNIT
+cat > /etc/systemd/system/gpu-idle.timer <<'UNIT'
+[Unit]
+Description=Check every 5 minutes if the course GPU VM is idle
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now gpu-idle.timer
+
 echo "READY" > /var/log/gpu-ready
