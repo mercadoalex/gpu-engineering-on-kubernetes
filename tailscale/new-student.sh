@@ -6,11 +6,20 @@
 #   4. print the lab key, to give the student privately
 #
 # Usage: ./new-student.sh ana [ttl_hours]
+#        ./new-student.sh ana --no-vm   free test: rules + keys only, no VM.
+#           Prints the gpu key too, to use on a stand-in machine.
 # Needs: jq, terraform, gcloud ADC login, and a Tailscale API access token.
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME="${1:?student name, lowercase, e.g. ana}"
-TTL="${2:-3}"
+NO_VM=0
+TTL=3
+for a in "${@:2}"; do
+  case "$a" in
+    --no-vm) NO_VM=1 ;;
+    *) TTL="$a" ;;
+  esac
+done
 PROJECT_ID="${GCP_PROJECT:-gpu-course-mercadoalex-26}"
 [[ "$NAME" =~ ^[a-z0-9-]{2,20}$ ]] || { echo "Name must be 2-20 chars: a-z 0-9 -"; exit 1; }
 
@@ -33,6 +42,15 @@ make_key() { # $1 = tag suffix (lab|gpu)
 }
 GPU_KEY=$(make_key gpu)
 LAB_KEY=$(make_key lab)
+
+if [ "$NO_VM" = 1 ]; then
+  echo
+  echo "Free test for $NAME (no VM). Keys: one use, 1 day. Do not commit or post them."
+  echo "  gpu key (stand-in VM):  $GPU_KEY"
+  echo "  lab key (playground):   $LAB_KEY"
+  echo "On the stand-in, use hostname gpu-student-$NAME."
+  exit 0
+fi
 
 # 3. VM, one Terraform workspace per student so VMs do not replace each other
 cd ../terraform/gpu-student-vm
