@@ -193,3 +193,64 @@ Diseño: cada vía vive en su carpeta de Terraform. El túnel (Tailscale) y las 
 - `new-student.sh` crea etiquetas, reglas, 2 llaves y la VM. `remove-student.sh` lo borra todo.
 - Regla `default-allow-internal` de la red `default` borrada el 2026-12-26.
 - Falta: probar con 2 alumnos de prueba que uno no ve al otro.
+
+## 16. Cómo entra cada alumno: modos A, B y C (decisión 2026-12-26)
+
+Hoy Google Cloud no sabe solo qué alumno abrió su lab. Alguien tiene que avisar. Hay tres formas, de más simple a más automática.
+
+| Modo | Quién avisa | Qué pega el alumno | Costo extra | Estado |
+|---|---|---|---|---|
+| A. Manual | El autor corre `tailscale/new-student.sh` | La llave del lab | 0 USD | **En uso ahora** |
+| B. Código por correo | Un broker en Cloud Run | Un código que le llega por correo | Casi 0 USD (capa gratis) | Más adelante |
+| C. Identidad de Iximiuz | Un broker, con un token firmado por Iximiuz | Nada | Casi 0 USD | Necesita a Iximiuz |
+
+### Modo A: manual (ahora)
+
+1. El autor corre `./new-student.sh NOMBRE 3` antes de la sesión.
+2. El script crea etiquetas, reglas, 2 llaves y la VM.
+3. El autor manda la llave del lab al alumno en privado.
+4. El alumno corre `gpu-join` en su lab.
+5. Al terminar, `./remove-student.sh NOMBRE`.
+
+Consideraciones:
+- Sirve para grupos chicos y sesiones con hora fija.
+- El autor debe estar presente para crear y borrar.
+- La llave del lab dura 1 día y sirve una vez. Si el alumno tarda más, hay que crear otra.
+- La VM se borra sola a las N horas, aunque el autor olvide borrarla.
+- Riesgo: un error de dedo en el nombre crea un alumno nuevo. Revisar `students.txt`.
+
+### Modo B: código por correo (siguiente paso)
+
+1. El alumno compra el curso.
+2. Le llega por correo un código con horas de GPU (por ejemplo 6 h).
+3. En su lab corre `gpu-join` y pega el código.
+4. `gpu-join` manda el código al broker (Cloud Run).
+5. El broker revisa el código y las horas que quedan.
+6. El broker crea la VM y las 2 llaves, y devuelve solo la llave del lab.
+7. El broker resta las horas usadas.
+
+Piezas que hay que construir:
+- Broker en Cloud Run (llama a la API de Compute y a la API de Tailscale).
+- Tabla de códigos en Firestore: código, horas, horas usadas, VM activa.
+- Envío del correo al vender el curso.
+- `gpu-join` con opción de código.
+
+Consideraciones:
+- Costo: Cloud Run y Firestore caben en la capa gratis para este tamaño. Lo caro sigue siendo la GPU.
+- Un código se puede prestar. Por eso: 1 VM a la vez por código, tope de horas y caducidad del código.
+- El token de API de Tailscale y la cuenta de servicio de GCP viven solo en el broker (Secret Manager), nunca en el lab.
+- El broker debe limitar llamadas (para que nadie pruebe códigos al azar).
+- Guardar lo mínimo: código, horas y correo. Nada más.
+
+### Modo C: identidad de Iximiuz (más adelante)
+
+- Igual que B, pero en lugar del código, el lab da un token firmado por Iximiuz con el ID del usuario.
+- El alumno no pega nada y no puede prestar su acceso.
+- Depende de que Iximiuz lo ofrezca. Está como pregunta 7 en `TAILSCALE-TUNNEL-PROPOSAL.md`.
+- Toma más tiempo porque requiere la validación y el trabajo de Iximiuz.
+
+### Orden
+
+1. Ahora: modo A.
+2. Cuando haya alumnos que paguen: modo B.
+3. Si Iximiuz ofrece identidad: modo C, reutilizando el broker de B.
