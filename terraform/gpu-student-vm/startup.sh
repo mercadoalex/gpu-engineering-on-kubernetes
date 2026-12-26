@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Boot script for ONE student's A100 VM. Slow when the image is not pre-baked.
+# Boot script for ONE student's GPU VM.
+# On the pre-baked image (image/, family gpu-course-vm) the driver, Tailscale,
+# jq and k3s are already there, so the slow steps are skipped.
 set -euo pipefail
 MD=http://metadata.google.internal/computeMetadata/v1
 H='Metadata-Flavor: Google'
@@ -18,9 +20,24 @@ if [ ! -f /var/lib/gpu-driver-done ]; then
   exit 0
 fi
 
+# MIG mode (A100/H100 only). Turning it on needs a reboot on GCP
+# (--gpu-reset is not allowed), so the boot does it once, before the student
+# arrives. The student then only creates MIG slices.
+ENABLE_MIG=$(curl -fs -H "$H" "$MD/instance/attributes/enable-mig" || echo false)
+MIG_NOW=$(nvidia-smi --query-gpu=mig.mode.current --format=csv,noheader 2>/dev/null | head -1 || true)
+if [ "$ENABLE_MIG" = "true" ] && [ "$MIG_NOW" = "Disabled" ] && [ ! -f /var/lib/gpu-mig-tried ]; then
+  systemctl stop nvidia-persistenced || true
+  nvidia-smi -i 0 -mig 1 || true
+  touch /var/lib/gpu-mig-tried
+  reboot
+  exit 0
+fi
+echo "MIG mode: ${MIG_NOW:-n/a}"
+
 # Private tunnel: no open port to the internet.
-curl -fsSL https://tailscale.com/install.sh | sh
-KEY=$(curl -s -H "$H" "$MD/instance/attributes/ts-key" || true)
+command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
+systemctl enable --now tailscaled
+KEY=$(curl -fs -H "$H" "$MD/instance/attributes/ts-key" || true)
 if [ -n "$KEY" ]; then
   # A bad key must not stop the rest of the setup.
   timeout 60 tailscale up --auth-key "$KEY" --hostname "$(hostname)" --ssh --accept-dns=false \
@@ -34,7 +51,12 @@ echo 'student ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/student
 
 # Single-node cluster, reachable on the Tailscale IP.
 TSIP=$(tailscale ip -4 2>/dev/null | head -1 || true)
-curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--write-kubeconfig-mode 644 ${TSIP:+--tls-san $TSIP}" sh -
+if [ -x /usr/local/bin/k3s-install.sh ] && [ -x /usr/local/bin/k3s ]; then
+  # Pre-baked: binary and airgap images are already on disk.
+  INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_EXEC="--write-kubeconfig-mode 644 ${TSIP:+--tls-san $TSIP}" /usr/local/bin/k3s-install.sh
+else
+  curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--write-kubeconfig-mode 644 ${TSIP:+--tls-san $TSIP}" sh -
+fi
 
 # Idle shutdown. Every 5 min: if the student's lab is offline in Tailscale AND
 # the GPU is at 0 %, for IDLE_MIN minutes in a row, the VM powers off.
@@ -66,7 +88,7 @@ if [ "$IDLE_FOR" -ge "$IDLE_MIN" ]; then
 fi
 IDLE
 chmod +x /usr/local/bin/gpu-idle-check
-apt-get install -y jq >/dev/null 2>&1 || true
+command -v jq >/dev/null || apt-get install -y jq >/dev/null 2>&1 || true
 
 cat > /etc/systemd/system/gpu-idle.service <<'UNIT'
 [Unit]

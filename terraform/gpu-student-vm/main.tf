@@ -51,7 +51,8 @@ resource "google_compute_instance" "vm" {
   # gpu-student-NAME --format="value(serviceAccounts)" must print nothing.
 
   metadata = {
-    ts-key = var.tailscale_auth_key # one-use key, useless after first boot
+    ts-key     = var.tailscale_auth_key # one-use key, useless after first boot
+    enable-mig = tostring(var.enable_mig)
   }
 
   metadata_startup_script = file("${path.module}/startup.sh")

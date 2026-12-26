@@ -163,9 +163,15 @@ Si Google niega un número grande, pide uno más chico. El 2026-12-26 negó 2 y 
 
 3. **Limpia `hours.log`** si es un curso nuevo (sección 7.4).
 
-4. **Imagen del lab.** Si cambió el `rootfs/Dockerfile`, reconstruye y publica la imagen del playground (`make build`, `make push`).
+4. **Imagen de la VM (pre-horneada).** Si no existe la familia `gpu-course-vm` o quieres versiones nuevas, constrúyela (ver `image/README.md`):
 
-5. **Prueba en seco** con tu nombre: crea un alumno `prueba` de 1 hora, entra desde un lab y bórralo (sección 6).
+```
+cd "/Users/alexmarket/Desktop/Projects/Courses & Training/K8s_gpu_lab/image" && packer init . && packer build .
+```
+
+5. **Imagen del lab.** Si cambió el `rootfs/Dockerfile`, reconstruye y publica la imagen del playground (`make build`, `make push`).
+
+6. **Prueba en seco** con tu nombre: crea un alumno `prueba` de 1 hora, entra desde un lab y bórralo (sección 6).
 
 ---
 
@@ -193,7 +199,7 @@ Qué hace, en orden:
 7. Anota `fecha ana 3` en `hours.log`.
 8. Muestra la **llave del lab** (`tskey-auth-...`).
 
-La VM tarda unos 10 minutos en estar lista: instala el driver, reinicia una vez, entra a Tailscale e instala k3s.
+Con la imagen pre-horneada, la VM tarda pocos minutos (en A100 reinicia una vez para activar MIG). Sin ella, unos 10 minutos y 2 reinicios. El script dice cuál usa.
 
 ### 6.2 Entregar la llave
 
@@ -472,7 +478,7 @@ Escrito pero **sin probar**:
 Pendiente:
 
 2. Probar en una VM real el apagado por inactividad y que la VM no tenga cuenta de servicio (escrito el 2026-12-26).
-4. Imagen de VM pre-horneada: driver, MIG activo, imágenes y modelos listos (quita 2 reinicios y la descarga).
+4. Construir y probar la imagen pre-horneada (`image/`, escrita y validada, sin construir).
 5. Quitar root y SSH al alumno (plan, sección 20). Hoy el alumno tiene `sudo` y usa el kubeconfig de admin.
 6. Modo B (código por correo, broker) y modo C (identidad de Iximiuz), más adelante.
 7. Respuesta de Ivan sobre `TAILSCALE-TUNNEL-PROPOSAL.md`.
@@ -490,6 +496,7 @@ Pendiente:
 | `course-1/index.md` | Página del curso, con las reglas de uso de GPU |
 | `rootfs/Dockerfile` | Imagen del lab (incluye Tailscale) |
 | `rootfs/gpu-join` | Comando del alumno para conectarse |
+| `image/` | Imagen pre-horneada de la VM (Packer) |
 | `terraform/gpu-network/` | Red privada de las VMs |
 | `terraform/gpu-student-vm/` | VM de un alumno (`startup.sh` es el arranque) |
 | `terraform/gpu-cluster/` | Clúster compartido con L4 (sin usar todavía) |

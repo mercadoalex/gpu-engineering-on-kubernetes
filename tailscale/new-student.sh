@@ -96,8 +96,17 @@ fi
 cd ../terraform/gpu-student-vm
 terraform init -input=false >/dev/null
 terraform workspace select -or-create "$NAME" >/dev/null
+# Use the pre-baked image (image/) when it exists: first boot goes from
+# ~10 min and 2 reboots to a few minutes and 1 reboot (MIG only).
+IMAGE_ARGS=()
+if BAKED=$(gcloud compute images describe-from-family gpu-course-vm --project="$PROJECT_ID" --format="value(selfLink)" 2>/dev/null) && [ -n "$BAKED" ]; then
+  echo "Using pre-baked image: ${BAKED##*/}"
+  IMAGE_ARGS=(-var "boot_image=$BAKED")
+else
+  echo "No pre-baked image found. Using plain Ubuntu (slow first boot)."
+fi
 TF_VAR_tailscale_auth_key="$GPU_KEY" terraform apply -input=false -auto-approve \
-  -var "project_id=$PROJECT_ID" -var "student=$NAME" -var "ttl_hours=$TTL"
+  -var "project_id=$PROJECT_ID" -var "student=$NAME" -var "ttl_hours=$TTL" ${IMAGE_ARGS[@]+"${IMAGE_ARGS[@]}"}
 unset GPU_KEY
 # Count the full TTL: the VM may run that long even if the student stops early.
 echo "$TODAY $NAME $TTL $([ "$EXTRA" = 1 ] && echo extra)" >> ../../tailscale/hours.log

@@ -47,11 +47,17 @@ variable "tailscale_auth_key" {
 variable "boot_image" {
   type        = string
   default     = "projects/ubuntu-os-cloud/global/images/family/ubuntu-2204-lts"
-  description = "Replace with a pre-baked image (driver + k3s + GPU Operator images) so the lab is ready in minutes."
+  description = "Boot image. new-student.sh uses the pre-baked family gpu-course-vm when it exists (see image/)."
 }
 
 variable "subnetwork" {
   type        = string
   default     = "gpu-students-us-central1"
   description = "Created by terraform/gpu-network. No internal allow rule, so student VMs are isolated."
+}
+
+variable "enable_mig" {
+  type        = bool
+  default     = true
+  description = "Turn MIG mode on at first boot (one reboot). Ignored on GPUs without MIG, like the L4."
 }

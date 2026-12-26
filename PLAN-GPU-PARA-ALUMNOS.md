@@ -410,3 +410,12 @@ Conclusión: las reglas de Tailscale aíslan a un alumno de otro. Un alumno ni s
 Lecciones:
 - Los 2 labs tienen el mismo prompt (`laborant@dev-machine`). Fácil confundirlos.
 - Pegar el token `tskey-api-` donde va una llave `tskey-auth-` da `key cannot be used for node auth`. Pegar texto de más da `401` o `PROTOCOL_ERROR`. Los scripts ya revisan el token antes de usarlo.
+
+## 22. Imagen pre-horneada de la VM (2026-12-26)
+
+- Packer en `image/` (`gpu-vm.pkr.hcl`, `provision.sh`). Constructora sin GPU (`e2-standard-4`), por IAP, en la red `gpu-students`. Familia `gpu-course-vm`.
+- Trae: driver 595 server open + `nvidia-smi`, container toolkit, Tailscale, jq, helm, k3s con imágenes airgap, chart e imágenes del GPU Operator, imagen CUDA base. vLLM opcional.
+- El arranque (`startup.sh`) se salta lo ya instalado y activa MIG con un reinicio automático (variable `enable_mig`, en A100/H100).
+- `new-student.sh` usa la familia si existe.
+- Costo: unos 0.10 USD por construcción y unos 1 USD al mes por guardarla.
+- Estado: validado con `packer validate`. Falta construirla y probarla en una A100 (junto con apagado por inactividad y VM sin cuenta de servicio).
