@@ -191,4 +191,5 @@ Diseño: cada vía vive en su carpeta de Terraform. El túnel (Tailscale) y las 
 - Tailscale: etiquetas `tag:stu-NOMBRE-lab` y `tag:stu-NOMBRE-gpu`. Regla: lab → su gpu, puertos 22 y 6443. Lo demás bloqueado. Scripts en `tailscale/`.
 - Google Cloud: red propia `gpu-students` sin regla interna (`terraform/gpu-network/`). Las VMs no se ven entre sí.
 - `new-student.sh` crea etiquetas, reglas, 2 llaves y la VM. `remove-student.sh` lo borra todo.
+- Regla `default-allow-internal` de la red `default` borrada el 2026-12-26.
 - Falta: probar con 2 alumnos de prueba que uno no ve al otro.
