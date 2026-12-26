@@ -23,10 +23,16 @@ curl -fsSL https://tailscale.com/install.sh | sh
 KEY=$(curl -s -H "$H" "$MD/instance/attributes/ts-key" || true)
 if [ -n "$KEY" ]; then
   # A bad key must not stop the rest of the setup.
-  timeout 60 tailscale up --auth-key "$KEY" --hostname "gpu-$(hostname)" --ssh --accept-dns=false \
+  timeout 60 tailscale up --auth-key "$KEY" --hostname "$(hostname)" --ssh --accept-dns=false \
     || echo "TAILSCALE FAILED: check the key (must start with tskey-auth-)"
 fi
 
-# Single-node cluster. The student is admin here, so MIG can be turned on.
-curl -sfL https://get.k3s.io | sh -
+# The student logs in as "student" over Tailscale SSH and is admin of this VM
+# (needed to turn MIG on). The VM is theirs alone and short-lived.
+id student >/dev/null 2>&1 || useradd -m -s /bin/bash student
+echo 'student ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/student
+
+# Single-node cluster, reachable on the Tailscale IP.
+TSIP=$(tailscale ip -4 2>/dev/null | head -1 || true)
+curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--write-kubeconfig-mode 644 ${TSIP:+--tls-san $TSIP}" sh -
 echo "READY" > /var/log/gpu-ready

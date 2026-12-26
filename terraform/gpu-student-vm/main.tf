@@ -5,7 +5,7 @@
 resource "google_compute_firewall" "api" {
   count         = var.allowed_cidr == "" ? 0 : 1
   name          = "gpu-student-${var.student}-api"
-  network       = "default"
+  network       = "gpu-students"
   source_ranges = [var.allowed_cidr]
   target_tags   = ["gpu-student-${var.student}"]
 
@@ -29,8 +29,9 @@ resource "google_compute_instance" "vm" {
   }
 
   network_interface {
-    network = "default"
-    access_config {}
+    subnetwork         = var.subnetwork
+    subnetwork_project = var.project_id
+    access_config {} # public IP for egress only; no ingress rule allows it
   }
 
   scheduling {

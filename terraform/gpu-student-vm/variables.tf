@@ -45,3 +45,9 @@ variable "boot_image" {
   default     = "projects/ubuntu-os-cloud/global/images/family/ubuntu-2204-lts"
   description = "Replace with a pre-baked image (driver + k3s + GPU Operator images) so the lab is ready in minutes."
 }
+
+variable "subnetwork" {
+  type        = string
+  default     = "gpu-students-us-central1"
+  description = "Created by terraform/gpu-network. No internal allow rule, so student VMs are isolated."
+}

@@ -25,7 +25,7 @@ Flow, one student:
 | 1 | Course author's cloud (GCP) | Terraform creates one spot A100 VM for the student. It deletes itself after N hours (`max_run_duration` + `DELETE`). |
 | 2 | Same | The VM boots, installs the NVIDIA driver and k3s, and joins a private Tailscale network with a one-use key. |
 | 3 | iximiuz playground | The student runs `gpu-join` and pastes their own one-use key. The playground joins the same private network. |
-| 4 | iximiuz playground | The kubeconfig is fetched over the tunnel (`tailscale ssh`). No copy-paste of secrets. |
+| 4 | iximiuz playground | `gpu-join` waits for the VM and fetches the kubeconfig over the tunnel (`tailscale ssh`). No copy-paste of secrets. |
 | 5 | iximiuz playground | `kubectl --kubeconfig ~/.kube/gpu.yaml ...` talks to the student's own GPU cluster. |
 | 6 | Cloud | The VM is destroyed at the end of the session, or by its own timer. |
 
@@ -77,7 +77,8 @@ The connection used Tailscale's DERP relay, not a direct UDP path. That is fine 
 | Key reused or shared | Keys are one-use, ephemeral, and expire in 1 day. |
 | Stale devices | Ephemeral devices are removed by Tailscale when they go offline. |
 | GPU VM exposed to the internet | No inbound firewall rule. Only reachable inside the private network. |
-| Student reaching another student's VM | Planned: per-student tags and Tailscale ACLs, so a student's playground can only reach their own VM. Not done yet in the prototype. |
+| Student reaching another student's VM | Per-student tags (`tag:stu-NAME-lab`, `tag:stu-NAME-gpu`). The ACL allows only lab → its own gpu on tcp 22 and 6443. Everything else is denied; the default allow-all policy is replaced. Written in `tailscale/`, not yet tested with two students. |
+| One GPU VM reaching another inside GCP | VMs run in a dedicated VPC (`gpu-students`) with no internal allow rule. Ingress is denied except SSH from Google IAP for the admin. |
 | Playground used as a jump host into iximiuz | The tunnel is outbound only. Nothing on the private network is routed back into the iximiuz infrastructure (no subnet routes, no exit node). |
 | Runaway cost | VM self-deletes after N hours. Spot VMs only. Budget alerts on a separate billing account. |
 | Load on iximiuz | One WireGuard tunnel per student. Traffic is small: `kubectl` API calls and logs. No model weights or datasets go through the playground. |
@@ -112,6 +113,8 @@ This needs a stable list of iximiuz egress IP ranges. The tunnel is preferred be
 - Playground image: `rootfs/Dockerfile`, `rootfs/gpu-join`
 - GPU VM per student: `terraform/gpu-student-vm/`
 - Shared L4 cluster (modules 6 and 7): `terraform/gpu-cluster/`
+- Student isolation and onboarding: `tailscale/` (`new-student.sh`, `remove-student.sh`, `build-policy.sh`)
+- Private VPC for student VMs: `terraform/gpu-network/`
 - Overall plan (Spanish): `PLAN-GPU-PARA-ALUMNOS.md`
 
 Repository: https://github.com/mercadoalex/gpu-engineering-on-kubernetes

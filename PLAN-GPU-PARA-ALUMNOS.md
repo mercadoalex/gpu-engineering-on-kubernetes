@@ -185,3 +185,10 @@ Diseño: cada vía vive en su carpeta de Terraform. El túnel (Tailscale) y las 
 - Punta a punta OK: lab de Iximiuz -> Tailscale (relevo DERP `ord`, 18 ms) -> VM A100 -> k3s v1.37.4. `kubectl --kubeconfig ~/.kube/gpu.yaml get nodes` desde el lab muestra `gpu-student-alex Ready`.
 - El kubeconfig se trae por el túnel con `tailscale ssh` (sin copiar y pegar). Tailscale SSH pide una confirmación en el navegador (modo check).
 - Falta: GPU Operator con MIG en k3s, para que Kubernetes anuncie `nvidia.com/mig-1g.5gb`.
+
+## 15. Aislamiento entre alumnos (2026-12-26)
+
+- Tailscale: etiquetas `tag:stu-NOMBRE-lab` y `tag:stu-NOMBRE-gpu`. Regla: lab → su gpu, puertos 22 y 6443. Lo demás bloqueado. Scripts en `tailscale/`.
+- Google Cloud: red propia `gpu-students` sin regla interna (`terraform/gpu-network/`). Las VMs no se ven entre sí.
+- `new-student.sh` crea etiquetas, reglas, 2 llaves y la VM. `remove-student.sh` lo borra todo.
+- Falta: probar con 2 alumnos de prueba que uno no ve al otro.
