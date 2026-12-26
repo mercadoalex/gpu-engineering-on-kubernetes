@@ -2,6 +2,7 @@
 # Runs as root on the Packer builder VM (no GPU). Bakes everything the student
 # VM needs so first boot only joins Tailscale, starts k3s and (A100) turns MIG on.
 set -euo pipefail
+trap 'echo "!!! FAILED at line $LINENO: $BASH_COMMAND (exit $?)"' ERR
 export DEBIAN_FRONTEND=noninteractive
 DRIVER_BRANCH="${DRIVER_BRANCH:-595}"
 K3S_CHANNEL="${K3S_CHANNEL:-stable}"
@@ -42,7 +43,10 @@ apt-get update -y
 apt-get install -y tailscale
 
 say "5. k3s binary, install script and airgap images (${K3S_CHANNEL} channel)"
-K3S_VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://update.k3s.io/v1-release/channels/${K3S_CHANNEL}" | sed 's#.*/##')
+# GET, not HEAD: update.k3s.io does not answer HEAD requests.
+K3S_VERSION=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://update.k3s.io/v1-release/channels/${K3S_CHANNEL}" | sed 's#.*/##')
+[[ "$K3S_VERSION" == v* ]] || { echo "!!! could not read the k3s version (got: $K3S_VERSION)"; exit 1; }
+echo "k3s version: $K3S_VERSION"
 K3S_URL_VER=${K3S_VERSION//+/%2B}
 curl -fsSL "https://github.com/k3s-io/k3s/releases/download/${K3S_URL_VER}/k3s" -o /usr/local/bin/k3s
 chmod +x /usr/local/bin/k3s
