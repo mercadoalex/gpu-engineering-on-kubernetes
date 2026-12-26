@@ -418,4 +418,4 @@ Lecciones:
 - El arranque (`startup.sh`) se salta lo ya instalado y activa MIG con un reinicio automático (variable `enable_mig`, en A100/H100).
 - `new-student.sh` usa la familia si existe.
 - Costo: unos 0.10 USD por construcción y unos 1 USD al mes por guardarla.
-- Estado: validado con `packer validate`. Falta construirla y probarla en una A100 (junto con apagado por inactividad y VM sin cuenta de servicio).
+- Estado: construida el 2026-12-26 (`gpu-course-vm-1798320592`, 8 min 52 s). Falta probarla en una A100 (junto con apagado por inactividad y VM sin cuenta de servicio).

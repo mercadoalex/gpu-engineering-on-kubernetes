@@ -42,7 +42,7 @@ Qué pasa:
 3. Corre `provision.sh`: instala todo y baja las imágenes.
 4. Apaga la VM, crea la imagen `gpu-course-vm-<fecha>` en la familia `gpu-course-vm` y borra la VM.
 
-Tarda unos 30 a 45 minutos.
+Tarda unos 10 minutos (8 min 52 s el 2026-12-26).
 
 Con vLLM:
 
@@ -90,4 +90,4 @@ Borra las imágenes viejas para no pagar de más.
 
 ## Estado
 
-Escrito y validado con `packer validate` el 2026-12-26. **No se ha construido ni probado todavía.**
+Construida el 2026-12-26: `gpu-course-vm-1798320592`, en 8 min 52 s. Primer intento falló en el paso 5 (versión de k3s con HEAD, 405); arreglado. **Falta probarla en una A100.**

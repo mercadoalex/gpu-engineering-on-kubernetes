@@ -478,7 +478,7 @@ Escrito pero **sin probar**:
 Pendiente:
 
 2. Probar en una VM real el apagado por inactividad y que la VM no tenga cuenta de servicio (escrito el 2026-12-26).
-4. Construir y probar la imagen pre-horneada (`image/`, escrita y validada, sin construir).
+4. Probar en una A100 la imagen pre-horneada (`gpu-course-vm-1798320592`, construida el 2026-12-26).
 5. Quitar root y SSH al alumno (plan, sección 20). Hoy el alumno tiene `sudo` y usa el kubeconfig de admin.
 6. Modo B (código por correo, broker) y modo C (identidad de Iximiuz), más adelante.
 7. Respuesta de Ivan sobre `TAILSCALE-TUNNEL-PROPOSAL.md`.
