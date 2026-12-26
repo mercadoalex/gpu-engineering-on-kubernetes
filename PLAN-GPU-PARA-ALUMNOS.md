@@ -254,3 +254,32 @@ Consideraciones:
 1. Ahora: modo A.
 2. Cuando haya alumnos que paguen: modo B.
 3. Si Iximiuz ofrece identidad: modo C, reutilizando el broker de B.
+
+## 17. Curso privado de 1 semana: tope de horas y costo por alumno (borrador)
+
+Sí hay que poner un tope por día. Controla el gasto, deja estimar el precio y reparte la cuota de GPU.
+
+| Día | Módulos | GPU | Tope por alumno |
+|---|---|---|---|
+| 1 | 1 y 2 | No (KWOK) | 0 h |
+| 2 | 3 | No (simulado) | 0 h |
+| 3 | 4 y 5 | No (simulado) | 0 h |
+| 4 | 6: GPU Operator + MIG | A100 | 3 h |
+| 5 | 7 vLLM + 8 capstone | L4 | 4 h |
+
+Total: hasta 3 h de A100 y 4 h de L4 por alumno.
+
+Costo estimado por alumno (precios aproximados, revisar en la calculadora de GCP):
+
+| Caso | A100 (3 h) | L4 (4 h) | Total |
+|---|---|---|---|
+| Spot | 3 a 6 USD | 1 a 2 USD | 4 a 8 USD |
+| Normal (sin spot) | unos 11 USD | unos 3 USD | unos 14 USD |
+
+Para el precio: reservar unos 20 USD de GPU por alumno. Cubre el caso sin spot y un margen.
+
+Cómo se cumple el tope:
+- Modo A: el instructor crea la VM con `ttl_hours` igual al tope del día. La VM se borra sola.
+- Modo B: el broker suma las horas por código y por día, y no crea VM si ya se pasó.
+
+Cuota: con N alumnos a la vez se necesitan N GPUs (`GPUS-ALL-REGIONS`, A100 spot y L4). Hoy hay 1. Pedir más una semana antes del curso. Plan B: turnos (la mitad del grupo a la vez).
