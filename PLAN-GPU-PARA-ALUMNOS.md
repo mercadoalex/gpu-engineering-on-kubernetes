@@ -341,3 +341,55 @@ Nota: si el alumno es root o cluster-admin, puede apagar cualquier vigilancia de
 
 1. Piloto: reglas de uso + topes de tiempo + revisar a mano.
 2. Antes de vender en grande: alumno sin root, solo imágenes del curso, registros de flujo.
+
+## 20. Quitar root al alumno sin romper las lecciones (análisis)
+
+Hoy el alumno entra por SSH como `student`, con `sudo` total, y usa el kubeconfig de admin de k3s. Eso le da todo: root en la VM, cluster-admin y la GPU para lo que quiera.
+
+Ojo: en la VM, cualquier usuario (aunque no sea root) puede usar la GPU, porque `/dev/nvidia*` se abre para todos. Por eso no basta quitar `sudo`: hay que **quitar el shell en la VM**. El alumno solo necesita `kubectl`.
+
+### Qué necesita cada lección y cómo se hace sin root
+
+| Lección | Hoy (con root) | Sin root ni shell |
+|---|---|---|
+| Ver la GPU | `nvidia-smi` en la VM | `kubectl exec` a un pod con GPU, o un Job que corre `nvidia-smi` |
+| Activar modo MIG | `sudo nvidia-smi -mig 1` + reinicio | Lo hace el arranque de la VM (root, antes del alumno), junto con el reinicio del driver. La lección muestra el estado y explica el paso. |
+| Crear las 7 partes MIG | `sudo nvidia-smi mig -cgi ...` | Etiqueta del nodo `nvidia.com/mig.config=all-1g.5gb`. La aplica el MIG Manager del GPU Operator. Así se hace en producción. |
+| Instalar el GPU Operator | `helm install` como cluster-admin | Objeto `HelmChart` de k3s (su helm-controller lo instala). Una política solo deja charts de una lista (NVIDIA, Kueue). |
+| Instalar Kueue (capstone) | `helm install` | Igual: `HelmChart` con lista permitida. Luego el alumno crea ClusterQueue y ResourceFlavor (permitidos en su rol). |
+| Desplegar vLLM | `kubectl` | Igual, en su namespace, con Pod Security `baseline`. |
+| Bajar modelos | Internet | Modelos ya guardados en la imagen de la VM, montados de solo lectura. |
+| Bajar imágenes | Internet | Imágenes ya bajadas en la imagen de la VM (como el rootfs de HAMi), con lista permitida. |
+| Kubeconfig | El de admin, por SSH | Token de una cuenta de servicio con rol limitado. La VM lo sirve solo por el túnel. |
+
+### Qué controla cada pieza
+
+| Pieza | Bloquea |
+|---|---|
+| Sin SSH (ACL de Tailscale: solo tcp 6443 y el puerto del kubeconfig) | Shell en la VM y uso directo de la GPU |
+| Rol limitado en vez de cluster-admin | Borrar políticas, tocar `kube-system`, crear pods privilegiados |
+| Pod Security `baseline` en el namespace del alumno | Pods privilegiados, `hostPath`, red del host |
+| ValidatingAdmissionPolicy (el alumno no la puede borrar) | Imágenes fuera de la lista, charts fuera de la lista, cambios al nodo que no sean la etiqueta de MIG |
+| NetworkPolicy: pods del alumno sin salida a internet | Conectarse a un pool de minería o bajar programas |
+
+La última es la más fuerte contra la minería: sin salida a internet, minar no sirve.
+
+### Cómo cambia la experiencia
+
+- Casi todo queda igual: el alumno trabaja con `kubectl`, como en el resto del curso.
+- Cambia: no corre `helm install` ni `nvidia-smi -mig` a mano. Usa `HelmChart` y la etiqueta de MIG. Es más cercano a GitOps y a cómo trabaja un equipo de plataforma.
+- Se pierde: ver el reinicio de MIG en vivo. Se compensa con texto y una captura en la lección.
+
+### Riesgos que quedan
+
+- El helm-controller instala con permisos de admin. Unos `values` del chart podrían pedir imágenes raras. La lista de imágenes para TODOS los pods del clúster lo frena.
+- El host de la VM sí sale a internet (Tailscale lo necesita). El alumno no tiene shell ahí.
+- Todo esto hay que probarlo en una VM: MIG Manager en k3s, `HelmChart` con lista, y las políticas.
+
+### Orden sugerido
+
+1. Imagen de VM pre-horneada: driver, MIG activo, imágenes y modelos ya bajados.
+2. Rol limitado + Pod Security + políticas de admisión + NetworkPolicy.
+3. Quitar SSH del alumno y servir su kubeconfig por el túnel.
+4. Reescribir las lecciones 6.2 y 6.3 con `HelmChart` y la etiqueta de MIG.
+5. Probar todo en una VM A100 spot de 1 hora.
