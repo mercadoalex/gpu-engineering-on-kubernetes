@@ -283,3 +283,34 @@ Cómo se cumple el tope:
 - Modo B: el broker suma las horas por código y por día, y no crea VM si ya se pasó.
 
 Cuota: con N alumnos a la vez se necesitan N GPUs (`GPUS-ALL-REGIONS`, A100 spot y L4). Hoy hay 1. Pedir más una semana antes del curso. Plan B: turnos (la mitad del grupo a la vez).
+
+## 18. Límites contra abuso (borrador)
+
+Caso: un alumno quiere usar la GPU 24 h los 5 días. Sin límites serían 120 h de A100: de 120 a 240 USD en spot, unos 450 USD sin spot.
+
+Capas de límite, de más fuerte a más suave:
+
+| # | Límite | Cómo | Quién lo puede saltar |
+|---|---|---|---|
+| 1 | El alumno no tiene acceso a GCP | Solo el instructor (o el broker) crea VMs. La VM no lleva cuenta de servicio. | Nadie |
+| 2 | La VM muere sola | `max_run_duration` + `DELETE` = tope del día | Nadie (ni con root en la VM) |
+| 3 | Una VM por alumno a la vez | Modo A: el instructor. Modo B: el broker revisa antes de crear. | Nadie |
+| 4 | Tope por día y por semana | Modo A: el instructor lleva la cuenta. Modo B: el broker suma horas. | Solo el instructor |
+| 5 | Apagado por inactividad | Un timer en la VM la apaga si la GPU está al 0 % por 30 min | Nadie |
+| 6 | Cuota de GCP | `GPUS-ALL-REGIONS` = número de alumnos | Solo Google |
+| 7 | Alerta de presupuesto | Correo al 50 %, 90 % y 100 %. Opcional: apagar todo al 100 %. | Nadie |
+
+Topes sugeridos:
+
+| Tope | Valor |
+|---|---|
+| Por sesión (VM) | 3 h A100 o 4 h L4 |
+| Por día | 4 h |
+| Por curso | 8 h (3 A100 + 4 L4 + 1 de reserva) |
+| Extra | Solo si el instructor lo da |
+
+Efecto en el costo: con los topes, el peor caso por alumno es 8 h, unos 10 USD en spot o 20 USD sin spot. La reserva de 20 USD por alumno (sección 17) cubre el peor caso. El promedio real será menor, porque no todos usan el tope.
+
+Uso indebido dentro de la VM (por ejemplo minar criptomonedas): no se puede bloquear del todo, porque la VM necesita salir a internet para bajar imágenes y modelos. Se controla con los topes de tiempo, las métricas de DCGM y las reglas del curso.
+
+Pendiente: escribir el timer de apagado por inactividad y quitar la cuenta de servicio de la VM de forma explícita en Terraform.
