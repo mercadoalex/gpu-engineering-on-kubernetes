@@ -377,6 +377,8 @@ gcloud compute disks list --project=gpu-course-mercadoalex-26
 | `gcloud compute ssh` sale con código 255 | La VM sigue arrancando o reiniciando. | Espera 1 o 2 minutos y repite. Revisa que diga `RUNNING`. |
 | `--tunnel-through-iap` falla | Sin regla para IAP en esa red. | La red `gpu-students` ya la trae. En la red `default` no. |
 | `invalid_grant` en gcloud o Terraform | La sesión de Google venció. | Sección 3. |
+| `key cannot be used for node auth` | Pegaste el token `tskey-api-` en lugar de una llave `tskey-auth-`. | Copia la llave correcta. |
+| `401` o `HTTP/2 ... PROTOCOL_ERROR` en los scripts | Token mal pegado, con texto de más o revocado. | Copia solo el token `tskey-api-...`. Los scripts ya lo revisan. |
 | `tailscale ping` dice `direct connection not established` | Va por el relevo de Tailscale (DERP), no directo. | Normal. Si hubo líneas `pong`, funciona (18 ms en la prueba). |
 | Tailscale SSH pide abrir un enlace | Modo "check" para usuarios. | Abre el enlace y aprueba. Con las reglas de alumnos (etiquetas) no se pide. |
 | `new-student.sh` dice "already has a VM" | Quedó en el estado de Terraform, aunque ya se borró sola. | `./remove-student.sh NOMBRE` y luego créalo. |
@@ -454,16 +456,16 @@ Probado el 2026-12-26:
 - Lab de Iximiuz → Tailscale → VM A100 → k3s → `kubectl get nodes` desde el lab.
 - MIG activo y 7 partes `1g.5gb`.
 - Topes de horas (con un registro de prueba).
+- Aislamiento entre alumnos con las reglas de Tailscale (2 labs, `--no-vm`): el lab de `ana` llega a su equipo y no al de `beto`.
 
 Escrito pero **sin probar**:
 
-- Reglas de Tailscale por alumno y `new-student.sh` / `remove-student.sh` completos.
+- `new-student.sh` con VM real y `remove-student.sh` completos (las reglas y llaves ya se probaron).
 - `gpu-join` que espera la VM y trae el kubeconfig solo.
 - Imagen del lab con Tailscale (falta `make build`).
 
 Pendiente:
 
-1. Prueba de aislamiento gratis con 2 labs (`./new-student.sh ana --no-vm`).
 2. Apagado por inactividad (GPU al 0 % por 30 min).
 3. Quitar la cuenta de servicio de la VM de forma explícita en Terraform.
 4. Imagen de VM pre-horneada: driver, MIG activo, imágenes y modelos listos (quita 2 reinicios y la descarga).

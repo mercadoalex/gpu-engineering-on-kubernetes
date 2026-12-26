@@ -395,3 +395,18 @@ La última es la más fuerte contra la minería: sin salida a internet, minar no
 3. Quitar SSH del alumno y servir su kubeconfig por el túnel.
 4. Reescribir las lecciones 6.2 y 6.3 con `HelmChart` y la etiqueta de MIG.
 5. Probar todo en una VM A100 spot de 1 hora.
+
+## 21. Prueba de aislamiento entre alumnos (2026-12-26): OK
+
+Prueba gratis, sin VMs, con 2 labs de Iximiuz y `new-student.sh --no-vm`.
+
+| Paso | Lab A | Lab B | Resultado |
+|---|---|---|---|
+| 1 | `tag:stu-ana-gpu` | `tag:stu-ana-lab` | Lab B ve a Lab A; tcp 22 `ABIERTO` |
+| 2 | `tag:stu-beto-gpu` | `tag:stu-ana-lab` | Lab B ya no ve a Lab A; tcp 22 `BLOQUEADO` |
+
+Conclusión: las reglas de Tailscale aíslan a un alumno de otro. Un alumno ni siquiera ve en `tailscale status` los equipos de otros.
+
+Lecciones:
+- Los 2 labs tienen el mismo prompt (`laborant@dev-machine`). Fácil confundirlos.
+- Pegar el token `tskey-api-` donde va una llave `tskey-auth-` da `key cannot be used for node auth`. Pegar texto de más da `401` o `PROTOCOL_ERROR`. Los scripts ya revisan el token antes de usarlo.

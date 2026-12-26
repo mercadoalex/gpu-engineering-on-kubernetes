@@ -77,7 +77,7 @@ The connection used Tailscale's DERP relay, not a direct UDP path. That is fine 
 | Key reused or shared | Keys are one-use, ephemeral, and expire in 1 day. |
 | Stale devices | Ephemeral devices are removed by Tailscale when they go offline. |
 | GPU VM exposed to the internet | No inbound firewall rule. Only reachable inside the private network. |
-| Student reaching another student's VM | Per-student tags (`tag:stu-NAME-lab`, `tag:stu-NAME-gpu`). The ACL allows only lab → its own gpu on tcp 22 and 6443. Everything else is denied; the default allow-all policy is replaced. Written in `tailscale/`, not yet tested with two students. |
+| Student reaching another student's VM | Per-student tags (`tag:stu-NAME-lab`, `tag:stu-NAME-gpu`). The ACL allows only lab → its own gpu on tcp 22 and 6443. Everything else is denied; the default allow-all policy is replaced. Tested on 2026-12-26 with two playgrounds: a student's playground reached its own device on tcp 22 and was blocked from another student's device, which no longer even appeared in `tailscale status`. |
 | One GPU VM reaching another inside GCP | VMs run in a dedicated VPC (`gpu-students`) with no internal allow rule. Ingress is denied except SSH from Google IAP for the admin. |
 | Playground used as a jump host into iximiuz | The tunnel is outbound only. Nothing on the private network is routed back into the iximiuz infrastructure (no subnet routes, no exit node). |
 | Runaway cost | VM self-deletes after N hours. Spot VMs only. Budget alerts on a separate billing account. |
