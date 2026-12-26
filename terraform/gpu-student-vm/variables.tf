@@ -29,7 +29,15 @@ variable "spot" {
 
 variable "allowed_cidr" {
   type        = string
-  description = "Only this address may reach the API (6443). Use the lab's public IP /32."
+  default     = ""
+  description = "Plan A only: open 6443 to this /32. Leave empty when using Tailscale (no open port)."
+}
+
+variable "tailscale_auth_key" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "One-use, ephemeral Tailscale key. Pass with TF_VAR_tailscale_auth_key. Never commit."
 }
 
 variable "boot_image" {

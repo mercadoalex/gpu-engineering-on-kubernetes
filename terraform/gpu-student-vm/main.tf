@@ -3,6 +3,7 @@
 # The VM deletes itself after ttl_hours (max_run_duration + DELETE).
 
 resource "google_compute_firewall" "api" {
+  count         = var.allowed_cidr == "" ? 0 : 1
   name          = "gpu-student-${var.student}-api"
   network       = "default"
   source_ranges = [var.allowed_cidr]
@@ -41,6 +42,10 @@ resource "google_compute_instance" "vm" {
     max_run_duration {
       seconds = var.ttl_hours * 3600
     }
+  }
+
+  metadata = {
+    ts-key = var.tailscale_auth_key
   }
 
   metadata_startup_script = file("${path.module}/startup.sh")

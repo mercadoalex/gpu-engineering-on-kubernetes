@@ -1,10 +1,23 @@
 #!/usr/bin/env bash
-# Boot script. Slow when the image is not pre-baked.
+# Boot script for ONE student's A100 VM. Slow when the image is not pre-baked.
 set -euo pipefail
+MD=http://metadata.google.internal/computeMetadata/v1
+H='Metadata-Flavor: Google'
+exec > >(tee /var/log/gpu-startup.log) 2>&1
+
 if ! command -v nvidia-smi >/dev/null; then
   apt-get update -y
   apt-get install -y ubuntu-drivers-common
   ubuntu-drivers install --gpgpu
 fi
-curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--tls-san $(curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip)" sh -
-# Next step (not here): GPU Operator via helm, then hand the kubeconfig to the student.
+
+# Private tunnel: no open port to the internet.
+curl -fsSL https://tailscale.com/install.sh | sh
+KEY=$(curl -s -H "$H" "$MD/instance/attributes/ts-key" || true)
+if [ -n "$KEY" ]; then
+  tailscale up --auth-key "$KEY" --hostname "gpu-$(hostname)" --ssh --accept-dns=false
+fi
+
+# Single-node cluster. The student is admin here, so MIG can be turned on.
+curl -sfL https://get.k3s.io | sh -
+echo "READY" > /var/log/gpu-ready
