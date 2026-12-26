@@ -5,10 +5,17 @@ MD=http://metadata.google.internal/computeMetadata/v1
 H='Metadata-Flavor: Google'
 exec > >(tee /var/log/gpu-startup.log) 2>&1
 
-if ! command -v nvidia-smi >/dev/null; then
+# Driver. The --gpgpu server driver ships WITHOUT nvidia-smi, and it is built
+# for the newest kernel, so one reboot is needed (tested 2026-12-26).
+if [ ! -f /var/lib/gpu-driver-done ]; then
   apt-get update -y
   apt-get install -y ubuntu-drivers-common
   ubuntu-drivers install --gpgpu
+  VER=$(dpkg -l | awk '/^ii  nvidia-headless-no-dkms-[0-9]+-server/{print $2}' | grep -oE '[0-9]+' | head -1)
+  apt-get install -y "nvidia-utils-${VER}-server"
+  touch /var/lib/gpu-driver-done
+  reboot
+  exit 0
 fi
 
 # Private tunnel: no open port to the internet.
