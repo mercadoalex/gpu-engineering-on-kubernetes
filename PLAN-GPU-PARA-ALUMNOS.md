@@ -114,7 +114,7 @@ Pendiente: imagen pre-horneada (driver, k3s e imágenes del GPU Operator) para q
 
 | Paso | Qué | Estado |
 |---|---|---|
-| 1 | Prueba de viabilidad de red | Pendiente |
+| 1 | Prueba de viabilidad de red | Hecho (2026-12-26) |
 | 2 | Preguntar a Iximiuz por salida a internet | Pendiente |
 | 3 | Leer términos de créditos AMD | Pendiente |
 | 4 | Clúster con 1 nodo L4 con Terraform | Escrito, sin aplicar |
@@ -122,7 +122,7 @@ Pendiente: imagen pre-horneada (driver, k3s e imágenes del GPU Operator) para q
 | 6 | Kueue sobre el clúster | Pendiente |
 | 7 | Apagado automático y tope de gasto | Parcial (escala a cero + presupuesto) |
 | 8 | Vía AMD: clúster, lecciones y pruebas | Pendiente |
-| 9 | VM A100 por alumno para MIG (`gpu-student-vm`) | Escrito, sin aplicar |
+| 9 | VM A100 por alumno para MIG (`gpu-student-vm`) | Probado (2026-12-26) |
 | 10 | Imagen pre-horneada para la VM A100 | Pendiente |
 | 11 | Botón o servicio para pedir GPU | Pendiente |
 | 12 | Probar con 1 alumno | Pendiente |
@@ -182,3 +182,6 @@ Diseño: cada vía vive en su carpeta de Terraform. El túnel (Tailscale) y las 
 - Después del reinicio: MIG `Enabled` y 7 instancias `1g.5gb` creadas con `nvidia-smi mig -cgi 19,19,19,19,19,19,19 -C`.
 - Tailscale: la primera llave dio `invalid key`. El script ya no se detiene si falla la llave.
 - Conclusión: MIG por alumno en A100 spot es viable. Una imagen pre-horneada debe traer driver, `nvidia-smi` y MIG ya activo para ahorrar los 2 reinicios.
+- Punta a punta OK: lab de Iximiuz -> Tailscale (relevo DERP `ord`, 18 ms) -> VM A100 -> k3s v1.37.4. `kubectl --kubeconfig ~/.kube/gpu.yaml get nodes` desde el lab muestra `gpu-student-alex Ready`.
+- El kubeconfig se trae por el túnel con `tailscale ssh` (sin copiar y pegar). Tailscale SSH pide una confirmación en el navegador (modo check).
+- Falta: GPU Operator con MIG en k3s, para que Kubernetes anuncie `nvidia.com/mig-1g.5gb`.
