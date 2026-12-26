@@ -91,6 +91,29 @@ The connection used Tailscale's DERP relay, not a direct UDP path. That is fine 
 4. Any limits on outbound traffic or long-lived connections we should respect?
 5. Would iximiuz prefer a different pattern, for example a plain outbound HTTPS connection to a Kubernetes API with a short-lived token (no VPN)?
 6. Could the key be passed into the playground in a supported way (for example a per-user secret), instead of the student pasting it?
+7. **Student identity.** Can a playground prove who the student is to an external service? For example, a short-lived signed token (JWT) with the iximiuz user ID and course ID, available inside the playground (env var, file, or local endpoint), plus a public key or JWKS URL to verify it. Details below.
+
+### Why identity matters
+
+Today the course author creates each student's GPU VM and keys by hand. To make it automatic, the playground would call a small broker service owned by the course author:
+
+| Step | Who | What |
+|---|---|---|
+| 1 | Playground (`gpu-join`) | Sends the iximiuz identity token to the broker over HTTPS. |
+| 2 | Broker (Cloud Run) | Verifies the token signature, the course ID, and that the token is fresh. |
+| 3 | Broker | Checks the student's remaining GPU hours. One VM per student at a time. |
+| 4 | Broker | Creates the student's VM and two one-use Tailscale keys (lab and gpu). |
+| 5 | Broker | Returns only the lab key to the playground. The student pastes nothing. |
+
+Without an iximiuz identity, the fallback is a per-student access code sold with the course. That works, but a code can be shared, so we would rather rely on iximiuz identity.
+
+What we would need from iximiuz, if possible:
+
+- A signed token per playground session, with at least: user ID, course or playground ID, issue and expiry time.
+- A public key or JWKS URL to verify it.
+- Guidance on whether calling an external broker from a playground is acceptable.
+
+The broker would store only the iximiuz user ID and GPU hours used. No email or personal data is needed.
 
 ## 7. Fallback without Tailscale
 
