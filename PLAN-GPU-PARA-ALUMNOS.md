@@ -172,3 +172,13 @@ Diseño: cada vía vive en su carpeta de Terraform. El túnel (Tailscale) y las 
 - Pedidas el 2026-12-26 (pendientes): A100 spot = 1 (`a100-spot-uscentral1`) y A100 normal = 1 (`a100-ondemand-uscentral1`).
 - Ver el estado: `gcloud beta quotas preferences describe a100-spot-uscentral1 --project=gpu-course-mercadoalex-26`. Cuando `grantedValue` pase de 0 a 1, se aprobó.
 - Pendiente: `gcloud auth application-default login` antes de usar Terraform (las credenciales ADC caducaron).
+
+## 14. Prueba real A100 + MIG (2026-12-26)
+
+- Cuotas aprobadas: A100 spot = 1 y `GPUS-ALL-REGIONS` = 1 (pedir 2 fue negado; pedir 1 pasó).
+- VM `a2-highgpu-1g` spot en `us-central1-a`, TTL 1 h, creada con `terraform/gpu-student-vm`.
+- Driver 595.112.07 (CUDA 13.2). El driver `--gpgpu` no trae `nvidia-smi`: hay que instalar `nvidia-utils-595-server` y reiniciar una vez.
+- MIG: `nvidia-smi -i 0 -mig 1` queda pendiente; `--gpu-reset` no se permite en GCP; hay que reiniciar la VM.
+- Después del reinicio: MIG `Enabled` y 7 instancias `1g.5gb` creadas con `nvidia-smi mig -cgi 19,19,19,19,19,19,19 -C`.
+- Tailscale: la primera llave dio `invalid key`. El script ya no se detiene si falla la llave.
+- Conclusión: MIG por alumno en A100 spot es viable. Una imagen pre-horneada debe traer driver, `nvidia-smi` y MIG ya activo para ahorrar los 2 reinicios.
