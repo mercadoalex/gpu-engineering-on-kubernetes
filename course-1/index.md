@@ -76,3 +76,25 @@ DevOps and SRE engineers moving into AI infrastructure roles. If you're comforta
 ## Lab environment
 
 Every lesson runs in a live browser-based environment — no local install needed. The Tier 1 lab ships with `kind`, `kwokctl`, `kubectl`, `helm`, and `jq` pre-configured; your KWOK cluster is created automatically when the playground starts.
+
+## Real GPU fair-use rules (read before Module 6)
+
+In Tier 2 you get access to a real, expensive GPU that the course pays for. It is for the course labs only.
+
+**Allowed:** the lessons, exercises, and capstone of this course, and small experiments that follow them.
+
+**Not allowed:**
+
+- Crypto mining of any kind.
+- Training or serving models, or running jobs, that are not part of the course.
+- Sharing your GPU access, key, or code with anyone.
+- Trying to extend your GPU time, get around the limits, or reach other students' machines.
+- Anything illegal or against the cloud provider's terms (for example, Google Cloud forbids crypto mining without its written approval).
+
+**Limits:** each GPU machine deletes itself after a few hours. There is a daily and a per-course cap on GPU hours. When your time ends, the machine and everything on it are gone. Save your work outside it.
+
+**Monitoring:** to protect the course, we record which processes use the GPU, GPU usage, and network metadata (where your machine connects, not what it sends).
+
+**If you break these rules:** your GPU access ends at once, your machine is deleted, and your course account may be cancelled with no refund of the GPU part. Mining or other abuse can get the whole course suspended by the cloud provider, which hurts every student.
+
+By starting Module 6 you agree to these rules.

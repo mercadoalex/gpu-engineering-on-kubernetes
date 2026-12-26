@@ -314,3 +314,30 @@ Efecto en el costo: con los topes, el peor caso por alumno es 8 h, unos 10 USD e
 Uso indebido dentro de la VM (por ejemplo minar criptomonedas): no se puede bloquear del todo, porque la VM necesita salir a internet para bajar imágenes y modelos. Se controla con los topes de tiempo, las métricas de DCGM y las reglas del curso.
 
 Pendiente: escribir el timer de apagado por inactividad y quitar la cuenta de servicio de la VM de forma explícita en Terraform.
+
+## 19. Minería y uso fuera del curso (borrador)
+
+### ¿Cuesta más si mina?
+
+- La GPU se cobra por hora de VM, no por uso. Minar no sube el precio por hora.
+- Sí gasta más horas: el apagado por inactividad no se activa si la GPU está ocupada. Por eso el tope de horas es el límite real.
+- El riesgo grande es otro: Google Cloud prohíbe minar sin su permiso por escrito. Si lo detecta, puede suspender el proyecto o la cuenta de facturación. Eso tira el curso de todos los alumnos.
+
+### Cómo limitarlo
+
+| Capa | Medida | Fuerza | Estado |
+|---|---|---|---|
+| Reglas | Reglas de uso al inicio del curso, con cancelación | Media | Hecho (`course-1/index.md`) |
+| Tiempo | Tope por VM, día y curso | Alta | Hecho (TTL) / Pendiente (tope por día) |
+| Sin root | El alumno no tiene `sudo`. MIG se cambia con la etiqueta del nodo (`nvidia.com/mig.config`), que aplica el MIG Manager del GPU Operator. | Alta | Pendiente |
+| Solo imágenes del curso | Política de admisión (ValidatingAdmissionPolicy) que el alumno no puede borrar: solo imágenes de una lista, sin pods privilegiados. | Alta | Pendiente |
+| Red | Bloquear salida a puertos típicos de minería (3333, 4444, 5555, 7777, 14444…) | Baja (se puede usar 443) | Pendiente |
+| Detección | Lista de procesos en la GPU y métricas de DCGM, enviadas fuera de la VM | Media | Pendiente |
+| Detección | Registros de flujo de la VPC (VPC Flow Logs), que el alumno no puede borrar | Media | Pendiente |
+
+Nota: si el alumno es root o cluster-admin, puede apagar cualquier vigilancia dentro de la VM. Por eso lo más fuerte es quitarle root y dejarle solo lo que la lección necesita.
+
+### Orden sugerido
+
+1. Piloto: reglas de uso + topes de tiempo + revisar a mano.
+2. Antes de vender en grande: alumno sin root, solo imágenes del curso, registros de flujo.
