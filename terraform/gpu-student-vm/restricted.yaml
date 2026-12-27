@@ -1,0 +1,276 @@
+# Restricted student mode (student_mode = "restricted").
+# Applied by startup.sh as cluster admin, BEFORE the student gets access.
+# The student gets a ServiceAccount token, never the k3s admin kubeconfig,
+# and no shell on the VM.
+#
+# What the student CAN do:
+#   - everything a developer needs inside namespace "student"
+#   - read (not change) most things in the whole cluster (ClusterRole "view")
+#   - install ONLY allowed Helm charts (GPU Operator, Kueue) with k3s HelmChart objects
+#   - change ONLY the MIG label of the node (nvidia.com/mig.config)
+#   - create Kueue cluster objects (ClusterQueue, ResourceFlavor, Cohort)
+# What the student CANNOT do:
+#   - privileged pods, hostPath, host network (Pod Security "baseline")
+#   - images outside the allow list (all namespaces)
+#   - reach the internet from pods in "student" (NetworkPolicy)
+#   - change RBAC, policies, NetworkPolicies, quotas, or other namespaces
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: student
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: baseline
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: student
+  namespace: student
+---
+# Developer rights inside "student". No networkpolicies, resourcequotas,
+# limitranges, roles or rolebindings: those stay with the admin.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: student-dev
+  namespace: student
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, pods/exec, pods/portforward, pods/attach, services, endpoints, configmaps, secrets, persistentvolumeclaims, events, serviceaccounts]
+    verbs: [get, list, watch, create, update, patch, delete, deletecollection]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, replicasets, daemonsets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [kueue.x-k8s.io]
+    resources: [localqueues, workloads]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: student-dev
+  namespace: student
+subjects:
+  - kind: ServiceAccount
+    name: student
+    namespace: student
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: student-dev
+---
+# Install allowed charts with k3s HelmChart objects (checked by a policy below).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: student-helmcharts
+  namespace: kube-system
+rules:
+  - apiGroups: [helm.cattle.io]
+    resources: [helmcharts, helmchartconfigs]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [""]
+    resources: [pods, pods/log]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: student-helmcharts
+  namespace: kube-system
+subjects:
+  - kind: ServiceAccount
+    name: student
+    namespace: student
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: student-helmcharts
+---
+# Read the whole cluster (built-in "view": no secrets).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: student-view
+subjects:
+  - kind: ServiceAccount
+    name: student
+    namespace: student
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: student-cluster
+rules:
+  # Nodes: read, and patch (a policy below allows ONLY the MIG label).
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list, watch, patch]
+  # GPU Operator status (read only).
+  - apiGroups: [nvidia.com]
+    resources: [clusterpolicies]
+    verbs: [get, list, watch]
+  # Kueue cluster objects for the capstone.
+  - apiGroups: [kueue.x-k8s.io]
+    resources: [clusterqueues, resourceflavors, cohorts, admissionchecks, workloadpriorityclasses]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: student-cluster
+subjects:
+  - kind: ServiceAccount
+    name: student
+    namespace: student
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: student-cluster
+---
+# Pods in "student": no internet. Only DNS and traffic inside the namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: no-internet
+  namespace: student
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+# 1. Images: only from the allow list, in EVERY namespace.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: course-image-allowlist
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: images
+      expression: >-
+        object.spec.containers.map(c, c.image)
+        + (has(object.spec.initContainers) ? object.spec.initContainers.map(c, c.image) : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers.map(c, c.image) : [])
+  validations:
+    - expression: >-
+        variables.images.all(i,
+          ['nvcr.io/nvidia/', 'registry.k8s.io/', 'rancher/', 'docker.io/rancher/',
+           'vllm/vllm-openai', 'docker.io/vllm/vllm-openai'].exists(p, i.startsWith(p)))
+      message: "Image not allowed in this course. Allowed: nvcr.io/nvidia/*, registry.k8s.io/*, rancher/*, vllm/vllm-openai."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: course-image-allowlist
+spec:
+  policyName: course-image-allowlist
+  validationActions: [Deny]
+---
+# 2. HelmChart objects made by the student: only the GPU Operator and Kueue,
+#    only from their official repos, never inline chart content.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: course-helmchart-allowlist
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [helm.cattle.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [helmcharts]
+  matchConditions:
+    - name: is-student
+      expression: "request.userInfo.username == 'system:serviceaccount:student:student'"
+  validations:
+    - expression: "!has(object.spec.chartContent) || object.spec.chartContent == ''"
+      message: "Inline chart content is not allowed."
+    - expression: >-
+        (object.spec.chart == 'gpu-operator' && object.spec.repo == 'https://helm.ngc.nvidia.com/nvidia')
+        || (object.spec.chart.startsWith('oci://registry.k8s.io/kueue/charts/kueue'))
+      message: "Only the NVIDIA GPU Operator (https://helm.ngc.nvidia.com/nvidia) and Kueue (oci://registry.k8s.io/kueue/charts/kueue) charts are allowed."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: course-helmchart-allowlist
+spec:
+  policyName: course-helmchart-allowlist
+  validationActions: [Deny]
+---
+# 3. Node changes by the student: ONLY the label nvidia.com/mig.config.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: course-node-mig-label-only
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [UPDATE]
+        resources: [nodes]
+  matchConditions:
+    - name: is-student
+      expression: "request.userInfo.username == 'system:serviceaccount:student:student'"
+  variables:
+    - name: key
+      expression: "'nvidia.com/mig.config'"
+    - name: newLabels
+      expression: "has(object.metadata.labels) ? object.metadata.labels : {}"
+    - name: oldLabels
+      expression: "has(oldObject.metadata.labels) ? oldObject.metadata.labels : {}"
+  validations:
+    - expression: "object.spec == oldObject.spec"
+      message: "Students may not change the node spec (taints, unschedulable...)."
+    - expression: >-
+        variables.newLabels.all(k, k == variables.key || (k in variables.oldLabels && variables.oldLabels[k] == variables.newLabels[k]))
+        && variables.oldLabels.all(k, k == variables.key || k in variables.newLabels)
+      message: "Students may only change the node label nvidia.com/mig.config."
+    - expression: >-
+        (has(object.metadata.annotations) ? object.metadata.annotations : {}) ==
+        (has(oldObject.metadata.annotations) ? oldObject.metadata.annotations : {})
+      message: "Students may not change node annotations."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: course-node-mig-label-only
+spec:
+  policyName: course-node-mig-label-only
+  validationActions: [Deny]

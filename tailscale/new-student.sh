@@ -106,7 +106,7 @@ else
   echo "No pre-baked image found. Using plain Ubuntu (slow first boot)."
 fi
 TF_VAR_tailscale_auth_key="$GPU_KEY" terraform apply -input=false -auto-approve \
-  -var "project_id=$PROJECT_ID" -var "student=$NAME" -var "ttl_hours=$TTL" ${IMAGE_ARGS[@]+"${IMAGE_ARGS[@]}"}
+  -var "project_id=$PROJECT_ID" -var "student=$NAME" -var "ttl_hours=$TTL" -var "student_mode=$(tr -d '[:space:]' < ../../tailscale/mode 2>/dev/null || echo admin)" ${IMAGE_ARGS[@]+"${IMAGE_ARGS[@]}"}
 unset GPU_KEY
 # Count the full TTL: the VM may run that long even if the student stops early.
 echo "$TODAY $NAME $TTL $([ "$EXTRA" = 1 ] && echo extra)" >> ../../tailscale/hours.log

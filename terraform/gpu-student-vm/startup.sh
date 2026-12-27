@@ -34,28 +34,81 @@ if [ "$ENABLE_MIG" = "true" ] && [ "$MIG_NOW" = "Disabled" ] && [ ! -f /var/lib/
 fi
 echo "MIG mode: ${MIG_NOW:-n/a}"
 
+# Student mode: "admin" (Tailscale SSH + sudo + k3s admin kubeconfig) or
+# "restricted" (no shell, ServiceAccount token, policies in restricted.yaml).
+STUDENT_MODE=$(curl -fs -H "$H" "$MD/instance/attributes/student-mode" || echo admin)
+echo "Student mode: $STUDENT_MODE"
+
 # Private tunnel: no open port to the internet.
 command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
 systemctl enable --now tailscaled
 KEY=$(curl -fs -H "$H" "$MD/instance/attributes/ts-key" || true)
 if [ -n "$KEY" ]; then
   # A bad key must not stop the rest of the setup.
-  timeout 60 tailscale up --auth-key "$KEY" --hostname "$(hostname)" --ssh --accept-dns=false \
+  timeout 60 tailscale up --auth-key "$KEY" --hostname "$(hostname)" $([ "$STUDENT_MODE" = admin ] && echo --ssh) --accept-dns=false \
     || echo "TAILSCALE FAILED: check the key (must start with tskey-auth-)"
 fi
 
-# The student logs in as "student" over Tailscale SSH and is admin of this VM
-# (needed to turn MIG on). The VM is theirs alone and short-lived.
-id student >/dev/null 2>&1 || useradd -m -s /bin/bash student
-echo 'student ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/student
+if [ "$STUDENT_MODE" = admin ]; then
+  # The student logs in as "student" over Tailscale SSH and is admin of this VM.
+  id student >/dev/null 2>&1 || useradd -m -s /bin/bash student
+  echo 'student ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/student
+  KCMODE="--write-kubeconfig-mode 644"
+else
+  # No student account at all, and the admin kubeconfig stays root-only.
+  userdel -r student 2>/dev/null || true
+  rm -f /etc/sudoers.d/student
+  KCMODE=""
+fi
 
 # Single-node cluster, reachable on the Tailscale IP.
 TSIP=$(tailscale ip -4 2>/dev/null | head -1 || true)
 if [ -x /usr/local/bin/k3s-install.sh ] && [ -x /usr/local/bin/k3s ]; then
   # Pre-baked: binary and airgap images are already on disk.
-  INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_EXEC="--write-kubeconfig-mode 644 ${TSIP:+--tls-san $TSIP}" /usr/local/bin/k3s-install.sh
+  INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_EXEC="$KCMODE ${TSIP:+--tls-san $TSIP}" /usr/local/bin/k3s-install.sh
 else
-  curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--write-kubeconfig-mode 644 ${TSIP:+--tls-san $TSIP}" sh -
+  curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="$KCMODE ${TSIP:+--tls-san $TSIP}" sh -
+fi
+
+# Restricted mode: apply RBAC, Pod Security, NetworkPolicy and admission
+# policies, then serve a ServiceAccount kubeconfig on the Tailscale IP only
+# (port 8080; the Tailscale ACL lets only this student's lab reach it).
+if [ "$STUDENT_MODE" = restricted ] && [ -n "$TSIP" ]; then
+  export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+  for _ in $(seq 60); do k3s kubectl get node "$(hostname)" >/dev/null 2>&1 && break; sleep 5; done
+  curl -fs -H "$H" "$MD/instance/attributes/student-k8s" > /root/restricted.yaml
+  for _ in $(seq 12); do k3s kubectl apply -f /root/restricted.yaml && break; sleep 10; done
+  TOKEN=$(k3s kubectl -n student create token student --duration=24h)
+  CA=$(k3s kubectl config view --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}')
+  install -d -m 755 /srv/gpu-course
+  cat > /srv/gpu-course/kubeconfig <<KC
+apiVersion: v1
+kind: Config
+clusters:
+- name: gpu
+  cluster: {server: "https://$TSIP:6443", certificate-authority-data: $CA}
+users:
+- name: student
+  user: {token: $TOKEN}
+contexts:
+- name: gpu
+  context: {cluster: gpu, user: student, namespace: student}
+current-context: gpu
+KC
+  chmod 644 /srv/gpu-course/kubeconfig
+  cat > /etc/systemd/system/gpu-kubeconfig.service <<UNIT
+[Unit]
+Description=Serve the student kubeconfig on the Tailscale IP only
+After=tailscaled.service
+[Service]
+ExecStart=/usr/bin/python3 -m http.server 8080 --bind $TSIP --directory /srv/gpu-course
+Restart=always
+DynamicUser=yes
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable --now gpu-kubeconfig.service
 fi
 
 # Idle shutdown. Every 5 min: if the student's lab is offline in Tailscale AND

@@ -14,8 +14,15 @@ echo "Waiting for your GPU VM (it can take ~10 min on first boot)..."
 VM_IP=""
 for _ in $(seq 90); do
   VM_IP=$(tailscale status --json | jq -r '[.Peer[]? | select(.HostName | startswith("gpu-student-")) | .TailscaleIPs[0]][0] // empty')
-  if [ -n "$VM_IP" ] && tailscale ssh "student@$VM_IP" test -f /etc/rancher/k3s/k3s.yaml 2>/dev/null; then
-    break
+  if [ -n "$VM_IP" ]; then
+    # Restricted mode: the VM serves a limited kubeconfig on port 8080.
+    if curl -fsS --max-time 5 "http://$VM_IP:8080/kubeconfig" -o /tmp/gpu.kubeconfig 2>/dev/null; then
+      MODE=restricted; break
+    fi
+    # Admin mode: fetch the k3s admin kubeconfig over Tailscale SSH.
+    if tailscale ssh "student@$VM_IP" test -f /etc/rancher/k3s/k3s.yaml 2>/dev/null; then
+      MODE=admin; break
+    fi
   fi
   VM_IP=""
   sleep 10
@@ -23,6 +30,10 @@ done
 [ -n "$VM_IP" ] || { echo "GPU VM not ready. Try gpu-join again later."; exit 1; }
 
 mkdir -p ~/.kube
-tailscale ssh "student@$VM_IP" "sed 's/127.0.0.1/$VM_IP/' /etc/rancher/k3s/k3s.yaml" > ~/.kube/gpu.yaml
+if [ "$MODE" = restricted ]; then
+  mv /tmp/gpu.kubeconfig ~/.kube/gpu.yaml
+else
+  tailscale ssh "student@$VM_IP" "sed 's/127.0.0.1/$VM_IP/' /etc/rancher/k3s/k3s.yaml" > ~/.kube/gpu.yaml
+fi
 chmod 600 ~/.kube/gpu.yaml
 echo "Done. Try: kubectl --kubeconfig ~/.kube/gpu.yaml get nodes"

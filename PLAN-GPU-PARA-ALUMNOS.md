@@ -433,3 +433,25 @@ Lecciones:
 | RuntimeClass `nvidia` en k3s | Sí (k3s encontró el container toolkit) |
 | Imágenes de `nvcr.io` ya cargadas | 8 |
 | Apagado por inactividad | En prueba |
+
+## 24. Modo restringido del alumno (escrito 2026-12-26, sin probar)
+
+Se elige con el archivo `tailscale/mode` (`admin` o `restricted`). Hoy dice `admin`.
+
+| Pieza | admin (hoy) | restricted |
+|---|---|---|
+| Shell en la VM | Tailscale SSH como `student`, con `sudo` | Ninguno. No existe el usuario `student` |
+| Kubeconfig | Admin de k3s, por SSH | Token de la cuenta de servicio `student:student`, servido en `http://IP-tailscale:8080/kubeconfig` |
+| Puertos en el ACL | 22, 6443, 8080 | 6443, 8080 |
+| Permisos en Kubernetes | Todo | Namespace `student` + leer todo + `HelmChart` permitidos + etiqueta MIG + objetos de Kueue |
+| Pods privilegiados | Sí | No (Pod Security `baseline`) |
+| Imágenes | Cualquiera | Solo `nvcr.io/nvidia/`, `registry.k8s.io/`, `rancher/`, `vllm/vllm-openai` (todo el clúster) |
+| Internet desde pods del alumno | Sí | No (NetworkPolicy; solo DNS y su namespace) |
+
+Archivos: `terraform/gpu-student-vm/restricted.yaml` (RBAC, NetworkPolicy, 3 ValidatingAdmissionPolicy), `startup.sh`, `tailscale/build-policy.sh`, `rootfs/gpu-join` (prueba primero el puerto 8080, luego SSH).
+
+Riesgos y pendientes:
+- Las políticas CEL no se han probado. Prueba gratis: el clúster KWOK del lab de Iximiuz (Kubernetes 1.31) acepta ValidatingAdmissionPolicy.
+- Sin internet en pods: vLLM necesita el modelo ya guardado en la VM. Falta para el módulo 7.
+- El token dura 24 h; la VM muere antes.
+- Las lecciones 6.2 y 6.3 hay que reescribirlas para `HelmChart` y la etiqueta de MIG.

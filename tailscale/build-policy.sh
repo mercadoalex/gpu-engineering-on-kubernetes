@@ -5,7 +5,8 @@
 #   tag:stu-NAME-lab  the student's iximiuz playground
 #   tag:stu-NAME-gpu  the student's GPU VM
 # Rules:
-#   lab -> its own gpu only, tcp 22 (Tailscale SSH) and 6443 (Kubernetes API)
+#   lab -> its own gpu only: 6443 (Kubernetes API) and 8080 (kubeconfig),
+#          plus 22 (Tailscale SSH) when mode is admin
 #   gpu -> nothing (no rule = blocked)
 #   one student -> another student: nothing (blocked)
 #   tailnet admins -> everything (to debug)
@@ -17,17 +18,20 @@ set -euo pipefail
 cd "$(dirname "$0")"
 touch students.txt
 NAMES=$(grep -E '^[a-z0-9-]+$' students.txt | sort -u || true)
+# Student mode (file "mode": admin or restricted). In restricted mode the lab
+# gets NO SSH to its VM: only the Kubernetes API (6443) and the kubeconfig (8080).
+MODE=$(tr -d '[:space:]' < mode 2>/dev/null || echo admin)
 
-POLICY=$(printf '%s\n' $NAMES | jq -R -s '
+POLICY=$(printf '%s\n' $NAMES | jq -R -s --arg mode "$MODE" '
   split("\n") | map(select(length > 0)) as $n
   | {
       tagOwners: ($n | map({("tag:stu-\(.)-lab"): ["autogroup:admin"], ("tag:stu-\(.)-gpu"): ["autogroup:admin"]}) | add // {}),
       grants: (
-        ($n | map({src: ["tag:stu-\(.)-lab"], dst: ["tag:stu-\(.)-gpu"], ip: ["tcp:22", "tcp:6443"]}))
+        ($n | map({src: ["tag:stu-\(.)-lab"], dst: ["tag:stu-\(.)-gpu"], ip: (if $mode == "admin" then ["tcp:22", "tcp:6443", "tcp:8080"] else ["tcp:6443", "tcp:8080"] end)}))
         + [{src: ["autogroup:admin"], dst: ["*"], ip: ["*"]}]
       ),
       ssh: (
-        ($n | map({action: "accept", src: ["tag:stu-\(.)-lab"], dst: ["tag:stu-\(.)-gpu"], users: ["student"]}))
+        (if $mode == "admin" then ($n | map({action: "accept", src: ["tag:stu-\(.)-lab"], dst: ["tag:stu-\(.)-gpu"], users: ["student"]})) else [] end)
         + (if ($n | length) > 0 then [{action: "check", src: ["autogroup:admin"], dst: ($n | map("tag:stu-\(.)-gpu")), users: ["student", "root", "autogroup:nonroot"]}] else [] end)
         + [{action: "check", src: ["autogroup:member"], dst: ["autogroup:self"], users: ["autogroup:nonroot", "root"]}]
       )

@@ -61,3 +61,13 @@ variable "enable_mig" {
   default     = true
   description = "Turn MIG mode on at first boot (one reboot). Ignored on GPUs without MIG, like the L4."
 }
+
+variable "student_mode" {
+  type        = string
+  default     = "admin"
+  description = "admin: Tailscale SSH + sudo + k3s admin kubeconfig. restricted: no shell, ServiceAccount token, policies from restricted.yaml."
+  validation {
+    condition     = contains(["admin", "restricted"], var.student_mode)
+    error_message = "student_mode must be admin or restricted."
+  }
+}
