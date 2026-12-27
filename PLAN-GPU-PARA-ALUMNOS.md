@@ -432,7 +432,7 @@ Lecciones:
 | Cuenta de servicio de la VM | Vacía |
 | RuntimeClass `nvidia` en k3s | Sí (k3s encontró el container toolkit) |
 | Imágenes de `nvcr.io` ya cargadas | 8 |
-| Apagado por inactividad | En prueba |
+| Apagado por inactividad | **Falló.** Con MIG activo, `nvidia-smi` da `[N/A]` en uso de GPU y el script lo tomó como "ocupada". El reloj de 1 h la borró a las 02:24 UTC (registros: solo `insert` y `deferredDelete`). Arreglado: ahora cuenta procesos en la GPU y solo números. Falta volver a probar. |
 
 ## 24. Modo restringido del alumno (escrito 2026-12-26, sin probar)
 

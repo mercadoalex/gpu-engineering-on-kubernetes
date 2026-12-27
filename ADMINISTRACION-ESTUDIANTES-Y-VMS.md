@@ -390,6 +390,7 @@ gcloud compute disks list --project=gpu-course-mercadoalex-26
 | `invalid_grant` en gcloud o Terraform | La sesión de Google venció. | Sección 3. |
 | `key cannot be used for node auth` | Pegaste el token `tskey-api-` en lugar de una llave `tskey-auth-`. | Copia la llave correcta. |
 | `401` o `HTTP/2 ... PROTOCOL_ERROR` en los scripts | Token mal pegado, con texto de más o revocado. | Copia solo el token `tskey-api-...`. Los scripts ya lo revisan. |
+| La VM no se apaga por inactividad con MIG activo | `nvidia-smi` da `[N/A]` en uso de GPU con MIG. | Arreglado el 2026-12-26 en `startup.sh`: cuenta procesos en la GPU. Ver `journalctl -t gpu-idle`. |
 | `tailscale ping` dice `direct connection not established` | Va por el relevo de Tailscale (DERP), no directo. | Normal. Si hubo líneas `pong`, funciona (18 ms en la prueba). |
 | Tailscale SSH pide abrir un enlace | Modo "check" para usuarios. | Abre el enlace y aprueba. Con las reglas de alumnos (etiquetas) no se pide. |
 | `new-student.sh` dice "already has a VM" | Quedó en el estado de Terraform, aunque ya se borró sola. | `./remove-student.sh NOMBRE` y luego créalo. |

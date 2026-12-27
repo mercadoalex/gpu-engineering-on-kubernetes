@@ -127,14 +127,20 @@ UP_MIN=$(( $(cut -d. -f1 /proc/uptime) / 60 ))
 
 LAB_ONLINE=$(tailscale status --json 2>/dev/null \
   | jq -r '[.Peer[]? | select(.Online == true) | select((.Tags // []) | any(endswith("-lab")))] | length' 2>/dev/null || echo 0)
-GPU_BUSY=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | awk '$1>0{b=1} END{print b+0}')
+# Busy = a process is using the GPU, or utilization > 0. With MIG on,
+# utilization.gpu reads "[N/A]", which a plain awk test took as "> 0" and kept
+# the VM awake forever (found 2026-12-26). Only numbers count now.
+APPS=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null | grep -c '[0-9]' || true)
+UTIL=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null \
+  | awk '$1 ~ /^[0-9]+$/ && $1+0 > 0 {b=1} END {print b+0}')
+GPU_BUSY=$(( ${APPS:-0} + ${UTIL:-0} ))
 
 if [ "${LAB_ONLINE:-0}" -gt 0 ] || [ "${GPU_BUSY:-0}" -gt 0 ]; then
   rm -f "$STATE"; exit 0
 fi
 [ -f "$STATE" ] || { date +%s > "$STATE"; exit 0; }
 IDLE_FOR=$(( ( $(date +%s) - $(cat "$STATE") ) / 60 ))
-logger -t gpu-idle "lab offline and GPU idle for ${IDLE_FOR} min"
+logger -t gpu-idle "lab offline and GPU idle for ${IDLE_FOR} min (apps=${APPS:-0} util=${UTIL:-0})"
 if [ "$IDLE_FOR" -ge "$IDLE_MIN" ]; then
   logger -t gpu-idle "powering off after ${IDLE_FOR} min idle"
   shutdown -h now
