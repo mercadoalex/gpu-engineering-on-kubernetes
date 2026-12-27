@@ -419,3 +419,17 @@ Lecciones:
 - `new-student.sh` usa la familia si existe.
 - Costo: unos 0.10 USD por construcción y unos 1 USD al mes por guardarla.
 - Estado: construida el 2026-12-26 (`gpu-course-vm-1798320592`, 8 min 52 s). Falta probarla en una A100 (junto con apagado por inactividad y VM sin cuenta de servicio).
+
+## 23. Prueba de la imagen pre-horneada en A100 (2026-12-26, noche)
+
+| Revisión | Resultado |
+|---|---|
+| `new-student.sh prueba 1` con la imagen `gpu-course-vm-1798320592` | VM creada |
+| Arranque | k3s arriba en unos 3 min (antes unos 10 min y 2 reinicios a mano) |
+| MIG | `MIG mode: Enabled` solo, con un reinicio automático |
+| `gpu-join` desde un lab | Encontró la VM y trajo el kubeconfig solo |
+| `kubectl get nodes` desde el lab | `gpu-student-prueba Ready` |
+| Cuenta de servicio de la VM | Vacía |
+| RuntimeClass `nvidia` en k3s | Sí (k3s encontró el container toolkit) |
+| Imágenes de `nvcr.io` ya cargadas | 8 |
+| Apagado por inactividad | En prueba |
