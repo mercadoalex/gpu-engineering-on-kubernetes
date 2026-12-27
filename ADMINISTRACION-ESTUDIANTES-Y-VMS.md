@@ -479,7 +479,7 @@ Pendiente:
 
 2. Probar en una VM real el apagado por inactividad y que la VM no tenga cuenta de servicio (escrito el 2026-12-26).
 4. Probar en una A100 la imagen pre-horneada (`gpu-course-vm-1798320592`, construida el 2026-12-26).
-5. Probar el modo restringido (sin root ni SSH; plan, sección 24). Se activa con `echo restricted > tailscale/mode`. Hoy está en `admin`: el alumno tiene `sudo` y usa el kubeconfig de admin.
+5. Probar en una VM real el modo restringido (sin root ni SSH; plan, sección 24). Las reglas ya pasaron 15/15 en KWOK (`terraform/gpu-student-vm/test-restricted.sh`). Se activa con `echo restricted > tailscale/mode`. Hoy está en `admin`: el alumno tiene `sudo` y usa el kubeconfig de admin.
 6. Modo B (código por correo, broker) y modo C (identidad de Iximiuz), más adelante.
 7. Respuesta de Ivan sobre `TAILSCALE-TUNNEL-PROPOSAL.md`.
 8. Revisión del abogado de las reglas de uso y la cancelación.

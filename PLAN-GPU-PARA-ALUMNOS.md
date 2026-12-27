@@ -451,7 +451,7 @@ Se elige con el archivo `tailscale/mode` (`admin` o `restricted`). Hoy dice `adm
 Archivos: `terraform/gpu-student-vm/restricted.yaml` (RBAC, NetworkPolicy, 3 ValidatingAdmissionPolicy), `startup.sh`, `tailscale/build-policy.sh`, `rootfs/gpu-join` (prueba primero el puerto 8080, luego SSH).
 
 Riesgos y pendientes:
-- Las políticas CEL no se han probado. Prueba gratis: el clúster KWOK del lab de Iximiuz (Kubernetes 1.31) acepta ValidatingAdmissionPolicy.
+- Políticas y RBAC probados el 2026-12-26 en el KWOK del lab (Kubernetes v1.31.3) con `test-restricted.sh`: 15 de 15 pasan (imágenes, Pod Security, RBAC, HelmChart, etiqueta MIG). Ojo: un "rechazo" cuenta como bien con cualquier error; falta revisar el motivo exacto. Falta probarlo en la VM real (red sin internet, token, puerto 8080).
 - Sin internet en pods: vLLM necesita el modelo ya guardado en la VM. Falta para el módulo 7.
 - El token dura 24 h; la VM muere antes.
 - Las lecciones 6.2 y 6.3 hay que reescribirlas para `HelmChart` y la etiqueta de MIG.
