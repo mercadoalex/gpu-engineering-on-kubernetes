@@ -31,6 +31,7 @@ export TS_API_KEY
     terraform workspace delete "$NAME"
   fi )
 
+touch students.txt
 grep -vx "$NAME" students.txt > students.tmp || true
 mv students.tmp students.txt
 ./build-policy.sh --apply
