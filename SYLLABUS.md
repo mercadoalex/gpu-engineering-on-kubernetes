@@ -7,7 +7,7 @@
 the student's hands on a terminal within the first 5 minutes. No slides, no theory
 without a command to run.
 
-**Course total:** 8 modules · 29 lessons · ~25 hours
+**Course total:** 8 modules · 30 lessons · ~26 hours
 **Tier 1 (local KWOK sim, free):** Modules 1–5 · **Tier 2 (GCP GPU):** Modules 6–8
 **Note:** Lesson 3.6 (HAMi architecture) runs on a dedicated **k3s** playground
 (`hami-k3s-b5cd6d78`), not the KWOK one — it needs a real kubelet. Still free / Tier 1.
@@ -87,14 +87,15 @@ without a command to run.
 ---
 
 ## Module 7 — LLM Inference Serving with vLLM
-**Tier 2 (GCP) · 3 hr · 4 lessons** — Deploy and benchmark a real inference server.
+**Tier 2 (GCP) · 4 hr · 5 lessons** — Deploy and benchmark a real inference server.
 
 | # | Lesson | Hands-on outcome | Tasks |
 |---|--------|------------------|-------|
 | 7.1 | **Deploy vLLM on a Single L4 GPU** | Deployment + Service, load a small model, hit the OpenAI-compatible `/v1` endpoint | 4 |
 | 7.2 | **Benchmark It: tokens/s, TTFT, TPOT** | Run a load test, capture the three latency metrics, interpret them | 4 |
 | 7.3 | **PagedAttention and Continuous Batching: Why vLLM Is Fast** | Toggle batching config, measure throughput delta, correlate with GPU util in Grafana | 3 |
-| 7.4 | **vLLM vs SGLang vs NVIDIA NIM: Pick Your Serving Stack** | Deploy SGLang, run the same benchmark, build a comparison table; add NVIDIA NIM as the managed/enterprise option — show the OpenAI-compatible API parity, discuss the tradeoff (turnkey + supported + TensorRT-LLM-optimized vs. opaque, NGC-licensed, heavier). vLLM stays the primary hands-on engine; NIM is a comparison aside, not a replacement. | 3 |
+| 7.4 | **100% Utilization Is Not Useful Work: Measure MFU on an L4** | Serve Qwen2-7B on the L4, read what `nvidia-smi` utilization means, measure tokens/s at 1, 8 and 32 concurrent requests, compute MFU by hand with the 3-step formula, see why decode is memory-bound, and compare with the open-source `scan` estimator. Honest scope: estimates, decode-heavy workload, no promised figures. Built, not yet run on a real L4. | 5 |
+| 7.5 | **vLLM vs SGLang vs NVIDIA NIM: Pick Your Serving Stack** | Deploy SGLang, run the same benchmark, build a comparison table; add NVIDIA NIM as the managed/enterprise option — show the OpenAI-compatible API parity, discuss the tradeoff (turnkey + supported + TensorRT-LLM-optimized vs. opaque, NGC-licensed, heavier). vLLM stays the primary hands-on engine; NIM is a comparison aside, not a replacement. | 3 |
 
 > **NVIDIA NIM note:** NIM = prebuilt NVIDIA inference microservice containers
 > (OpenAI-compatible API over TensorRT-LLM/vLLM). It fits as an *alternative serving
