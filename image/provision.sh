@@ -7,6 +7,8 @@ export DEBIAN_FRONTEND=noninteractive
 DRIVER_BRANCH="${DRIVER_BRANCH:-595}"
 K3S_CHANNEL="${K3S_CHANNEL:-stable}"
 WITH_VLLM="${WITH_VLLM:-false}"
+VLLM_TAG="${VLLM_TAG:-v0.36.0}"
+WITH_MODEL="${WITH_MODEL:-false}"
 IMAGES_DIR=/var/lib/rancher/k3s/agent/images
 MANIFEST=/etc/gpu-course-image.txt
 mkdir -p "$IMAGES_DIR" /opt/gpu-course/charts
@@ -87,7 +89,7 @@ PY
 {
   cat /tmp/images-rendered.txt /tmp/images-values.txt
   echo "nvcr.io/nvidia/cuda:12.4.1-base-ubuntu22.04"   # nvidia-smi / sample pod in lessons
-  if [ "$WITH_VLLM" = "true" ]; then echo "docker.io/vllm/vllm-openai:latest"; fi
+  if [ "$WITH_VLLM" = "true" ]; then echo "docker.io/vllm/vllm-openai:${VLLM_TAG}"; fi
 } | grep -v '^$' | sort -u > /opt/gpu-course/images.txt
 
 FAILED=0
@@ -99,6 +101,12 @@ while read -r img; do
   fi
 done < /opt/gpu-course/images.txt
 
+say "7b. Model weights for the offline restricted mode (WITH_MODEL=${WITH_MODEL})"
+install -m 755 /tmp/fetch-model.sh /usr/local/bin/fetch-model
+if [ "$WITH_MODEL" = "true" ]; then
+  fetch-model
+fi
+
 say "8. Manifest"
 {
   echo "built:            $(date -u +%FT%TZ)"
@@ -108,6 +116,7 @@ say "8. Manifest"
   echo "k3s:              ${K3S_VERSION}"
   echo "gpu-operator:     ${GPU_OPERATOR_VERSION}"
   echo "images not pulled: ${FAILED}"
+  echo "model baked:      $( [ -f /opt/models/Qwen2-7B-Instruct/.complete ] && tail -1 /opt/models/Qwen2-7B-Instruct/.complete || echo no )"
   echo "images:"
   sed 's/^/  /' /opt/gpu-course/images.txt
 } > "$MANIFEST"

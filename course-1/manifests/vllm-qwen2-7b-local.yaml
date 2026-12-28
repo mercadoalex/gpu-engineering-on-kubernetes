@@ -1,0 +1,95 @@
+# Lesson 7.4 - OFFLINE variant for the restricted student mode.
+# Same as vllm-qwen2-7b.yaml, but the weights come from the read-only PVC "models"
+# that the VM administrator created (see terraform/gpu-student-vm/restricted.yaml).
+# Student pods have no internet in this mode, so nothing is downloaded.
+#
+# Pick this file when `kubectl get pvc models` shows Bound.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  labels:
+    app: vllm
+    course: gpu-engineering-on-kubernetes
+    lesson: "7.4"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vllm
+  template:
+    metadata:
+      labels:
+        app: vllm
+    spec:
+      initContainers:
+      # The VM may still be copying the weights when you get here. Wait for the marker.
+      - name: wait-for-model
+        image: vllm/vllm-openai:v0.36.0
+        command: ["sh", "-c", "until [ -f /models/Qwen2-7B-Instruct/.complete ]; do echo waiting for the model files...; sleep 10; done"]
+        volumeMounts:
+        - name: models
+          mountPath: /models
+          readOnly: true
+      containers:
+      - name: vllm
+        image: vllm/vllm-openai:v0.36.0
+        args:
+        - --model=/models/Qwen2-7B-Instruct
+        - --served-model-name=qwen2-7b
+        - --dtype=bfloat16
+        - --max-model-len=8192
+        - --gpu-memory-utilization=0.90
+        ports:
+        - containerPort: 8000
+        env:
+        - name: HF_HUB_OFFLINE
+          value: "1"
+        - name: TRANSFORMERS_OFFLINE
+          value: "1"
+        - name: VLLM_NO_USAGE_STATS
+          value: "1"
+        - name: DO_NOT_TRACK
+          value: "1"
+        - name: NVIDIA_DRIVER_CAPABILITIES
+          value: compute,utility
+        resources:
+          limits:
+            nvidia.com/gpu: "1"
+        volumeMounts:
+        - name: models
+          mountPath: /models
+          readOnly: true
+        - name: shm
+          mountPath: /dev/shm
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 90
+      volumes:
+      - name: models
+        persistentVolumeClaim:
+          claimName: models
+          readOnly: true
+      - name: shm
+        emptyDir:
+          medium: Memory
+          sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm
+  labels:
+    app: vllm
+spec:
+  selector:
+    app: vllm
+  ports:
+  - port: 8000
+    targetPort: 8000

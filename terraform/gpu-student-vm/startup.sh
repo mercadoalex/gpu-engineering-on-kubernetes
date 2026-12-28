@@ -109,6 +109,16 @@ WantedBy=multi-user.target
 UNIT
   systemctl daemon-reload
   systemctl enable --now gpu-kubeconfig.service
+
+  # Model weights for the offline lesson (7.4). Student pods have no internet in
+  # this mode, so the VM fetches the files as root, AFTER the kubeconfig is
+  # served (gpu-join must not wait for 15 GB). If the image already has the
+  # model, fetch-model sees the .complete marker and exits at once. Pods wait
+  # for that marker (initContainer in vllm-qwen2-7b-local.yaml).
+  if [ ! -x /usr/local/bin/fetch-model ]; then
+    curl -fs -H "$H" "$MD/instance/attributes/fetch-model" > /usr/local/bin/fetch-model && chmod 755 /usr/local/bin/fetch-model
+  fi
+  systemd-run --unit=fetch-model --no-block /usr/local/bin/fetch-model
 fi
 
 # Idle shutdown. Every 5 min: if the student's lab is offline in Tailscale AND

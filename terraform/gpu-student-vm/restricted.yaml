@@ -9,6 +9,12 @@
 #   - install ONLY allowed Helm charts (GPU Operator, Kueue) with k3s HelmChart objects
 #   - change ONLY the MIG label of the node (nvidia.com/mig.config)
 #   - create Kueue cluster objects (ClusterQueue, ResourceFlavor, Cohort)
+# Model weights (no internet in student pods, no hostPath volumes in pods):
+#   - the VM downloads the model into /opt/models (root, see fetch-model.sh)
+#   - the admin makes ONE read-only PersistentVolume for that folder, pre-bound
+#     (claimRef) to the PVC student/models. Nobody else can bind to it.
+#   - pods mount the PVC. A hostPath PV used through a PVC is not a hostPath
+#     volume in the pod spec, so Pod Security "baseline" lets it through.
 # What the student CANNOT do:
 #   - privileged pods, hostPath, host network (Pod Security "baseline")
 #   - images outside the allow list (all namespaces)
@@ -274,3 +280,34 @@ metadata:
 spec:
   policyName: course-node-mig-label-only
   validationActions: [Deny]
+---
+# Read-only model folder for the course. Pre-bound to student/models only.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: course-models
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes: [ReadOnlyMany]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: student
+    name: models
+  hostPath:
+    path: /opt/models
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: models
+  namespace: student
+spec:
+  accessModes: [ReadOnlyMany]
+  storageClassName: ""
+  volumeName: course-models
+  resources:
+    requests:
+      storage: 20Gi

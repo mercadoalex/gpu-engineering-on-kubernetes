@@ -51,6 +51,18 @@ variable "with_vllm" {
   description = "Also bake the vLLM image (about 10 GB). Only needed for VMs that serve LLMs."
 }
 
+variable "vllm_tag" {
+  type        = string
+  default     = "v0.36.0"
+  description = "vLLM image tag to bake when with_vllm is true. Must match course-1/manifests/vllm-qwen2-7b*.yaml."
+}
+
+variable "with_model" {
+  type        = bool
+  default     = false
+  description = "Also bake Qwen2-7B-Instruct (about 15.2 GB) into /opt/models, for the offline restricted mode. Costs about 15 GB more in the image. If false, the VM downloads it at first boot (restricted mode only)."
+}
+
 source "googlecompute" "gpu" {
   project_id              = var.project_id
   zone                    = var.zone
@@ -77,6 +89,11 @@ source "googlecompute" "gpu" {
 build {
   sources = ["source.googlecompute.gpu"]
 
+  provisioner "file" {
+    source      = "../terraform/gpu-student-vm/fetch-model.sh"
+    destination = "/tmp/fetch-model.sh"
+  }
+
   provisioner "shell" {
     script          = "provision.sh"
     execute_command = "sudo -E bash '{{ .Path }}'"
@@ -85,6 +102,8 @@ build {
       "GPU_OPERATOR_VERSION=${var.gpu_operator_version}",
       "K3S_CHANNEL=${var.k3s_channel}",
       "WITH_VLLM=${var.with_vllm}",
+      "VLLM_TAG=${var.vllm_tag}",
+      "WITH_MODEL=${var.with_model}",
     ]
   }
 }

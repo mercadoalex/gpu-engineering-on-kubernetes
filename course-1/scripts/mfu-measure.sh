@@ -23,7 +23,10 @@ CONC="${1:?usage: mfu-measure.sh CONCURRENCY [WINDOW_SECONDS]}"
 WINDOW="${2:-20}"
 
 export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/gpu.yaml}"
-NS="${NS:-default}"                 # namespace of the vLLM Deployment
+# Namespace of the vLLM Deployment: NS if set, else the one in your kubeconfig
+# (restricted mode puts you in "student"), else "default".
+NS="${NS:-$(kubectl config view --minify -o jsonpath='{.contexts[0].context.namespace}' 2>/dev/null || true)}"
+NS="${NS:-default}"
 DEPLOY="${DEPLOY:-vllm}"            # Deployment (and Service) name
 MODEL="${MODEL:-qwen2-7b}"          # --served-model-name; also the scan model key
 PARAMS="${PARAMS:-7e9}"             # parameters that do math per token (see lesson)

@@ -98,13 +98,27 @@ kubectl get nodes
 
 ```bash
 # Deploy vLLM (Deployment + Service) from the course repo.
-kubectl apply -f https://raw.githubusercontent.com/mercadoalex/gpu-engineering-on-kubernetes/main/course-1/manifests/vllm-qwen2-7b.yaml
+# If your account has a read-only model volume called "models" (restricted mode,
+# pods have no internet), use the offline file. Otherwise use the normal one.
+if kubectl get pvc models > /dev/null 2>&1; then F=vllm-qwen2-7b-local.yaml; else F=vllm-qwen2-7b.yaml; fi
+echo "Using $F"
+kubectl apply -f https://raw.githubusercontent.com/mercadoalex/gpu-engineering-on-kubernetes/main/course-1/manifests/$F
 ```
 
-> ⏱ The first start downloads about 15 GB and loads it into the GPU. Expect several minutes. Watch the log until you see the server say it is ready:
+::hint-box
+---
+:summary: Why are there two files, and what is that "models" volume?
+---
+In **restricted mode** your pods cannot reach the internet, and they cannot mount a folder of the machine directly. That keeps the course GPU for course work only. So the administrator downloads the model **once, onto the VM**, checks every big file against the SHA-256 fingerprint that Hugging Face lists, and shares that folder with you as a **read-only volume** named `models`.
+
+The offline file mounts that volume, switches the Hugging Face libraries to offline mode, and starts with a small first step that waits until the copy is finished. Nothing is downloaded by your pod. The model is the same: Qwen2-7B-Instruct at one fixed version.
+::
+
+> ⏱ The first start loads about 15 GB into the GPU. In the normal mode it also **downloads** them first. In restricted mode the VM may still be copying the files, and your pod waits for it. Expect several minutes. Watch the log until you see the server say it is ready:
 
 ```bash
-kubectl logs -f deploy/vllm
+# In restricted mode the first container is the "wait for the model" step:
+kubectl logs -f deploy/vllm -c vllm || kubectl logs -f deploy/vllm -c wait-for-model
 ```
 
 Press `Ctrl+C` when the server is up. In the log, find the line that says how many tokens fit in the **GPU KV cache**. Write that number down. You will use it in section 5.

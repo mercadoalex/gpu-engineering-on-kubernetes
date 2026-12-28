@@ -90,6 +90,35 @@ expect deny  "admin pod with a random image (all namespaces)" bash -c "$(declare
 echo "== Pod Security"
 expect deny  "student privileged pod"                         bash -c "$(declare -f pod); pod bad-priv nvcr.io/nvidia/cuda:12.4.1-base-ubuntu22.04 true | kubectl create --dry-run=server ${AS[*]} -f -"
 
+echo "== Model volume (offline mode)"
+podvol() { # name volume-yaml
+  cat <<YAML
+apiVersion: v1
+kind: Pod
+metadata: {name: $1, namespace: student}
+spec:
+  containers:
+    - name: c
+      image: nvcr.io/nvidia/cuda:12.4.1-base-ubuntu22.04
+      volumeMounts: [{name: v, mountPath: /models, readOnly: true}]
+  volumes:
+    - name: v
+$2
+YAML
+}
+expect allow "student pod mounts the PVC 'models'"            bash -c "$(declare -f podvol); podvol ok-pvc '      persistentVolumeClaim: {claimName: models, readOnly: true}' | kubectl create --dry-run=server ${AS[*]} -f -"
+expect deny  "student pod mounts a hostPath folder"           bash -c "$(declare -f podvol); podvol bad-hostpath '      hostPath: {path: /opt/models}' | kubectl create --dry-run=server ${AS[*]} -f -"
+expect deny  "student creates a PersistentVolume"             kubectl create --dry-run=server "${AS[@]}" -f - <<'YAML'
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: steal-root}
+spec:
+  capacity: {storage: 1Gi}
+  accessModes: [ReadWriteOnce]
+  hostPath: {path: /}
+YAML
+expect deny  "student deletes the model volume"               kubectl delete pv course-models --dry-run=server "${AS[@]}"
+
 echo "== RBAC"
 expect deny  "student pod in kube-system"                     bash -c "$(declare -f pod); pod bad-ns nvcr.io/nvidia/cuda:12.4.1-base-ubuntu22.04 | sed 's/namespace: student/namespace: kube-system/' | kubectl create --dry-run=server ${AS[*]} -f -"
 expect deny  "student deletes the NetworkPolicy"              kubectl -n student delete networkpolicy no-internet --dry-run=server "${AS[@]}"

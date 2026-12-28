@@ -169,6 +169,8 @@ Si Google niega un número grande, pide uno más chico. El 2026-12-26 negó 2 y 
 cd "/Users/alexmarket/Desktop/Projects/Courses & Training/K8s_gpu_lab/image" && packer init . && packer build .
 ```
 
+   Para el modo restringido y la lección 7.4, el modelo (Qwen2-7B-Instruct, unos 15.2 GB) puede ir en la imagen (`packer build -var with_model=true .`, imagen unos 15 GB más grande) o bajarse al arrancar cada VM (sin costo extra de imagen, pero la VM tarda más en tenerlo). Ver `AUTOR-LECCION-7.4-MFU.md`, sección 10.
+
 5. **Imagen del lab.** Si cambió el `rootfs/Dockerfile`, reconstruye y publica la imagen del playground (`make build`, `make push`).
 
 6. **Prueba en seco** con tu nombre: crea un alumno `prueba` de 1 hora, entra desde un lab y bórralo (sección 6).

@@ -77,6 +77,11 @@ Estilo de la lección: sigla definida la primera vez, ejemplo (la cocina y la lu
 | 12 | Que `column` y otras herramientas estén en el lab (las evité) y que `EPOCHREALTIME` exista (bash 5.2 de Ubuntu 24.04) | Lo sé de memoria | Correr el script en el lab |
 | 13 | La cita de la banda "sana" de 35 a 50 % | No tiene una cita concreta | Pedirla a Ingero o dejar el texto tal cual (la lección ya dice que no hay fuente) |
 | 14 | `kubectl port-forward` y `exec` en el modo restringido | Los permisos están en `restricted.yaml` (probado en KWOK, no en la VM real) | Probar en la VM |
+| 15 | Modo restringido sin internet: que el PV de `hostPath` se una al PVC `models`, que Pod Security lo deje pasar, que el `initContainer` espere el `.complete` y que vLLM arranque con `/models/Qwen2-7B-Instruct` en modo sin conexión | Escrito, no corrido | Sección 10 |
+| 16 | Cuánto tarda la VM en bajar los 15.24 GB desde Hugging Face, y si hay límites de descarga | No lo medí | Cronometrar `journalctl -u fetch-model` en la VM |
+| 17 | Costo de hornear el modelo en la imagen (unos 15 GB más) | No consulté el precio de almacenamiento de imágenes de GCP | Calculadora de GCP. Opción barata: no hornear y bajarlo al arrancar la VM |
+| 18 | Que `fetch-model.sh` funcione en Linux con Qwen2-7B | Lo probé en el Mac con un modelo diminuto (`sshleifer/tiny-gpt2`): descarga, verificación SHA-256, segunda corrida sin trabajo y reparación de un archivo dañado. No lo corrí en Linux ni con Qwen | Correrlo en la VM |
+| 19 | Descarga de la imagen de vLLM (unos 11 GB) la primera vez, y límites de Docker Hub para pulls anónimos | No los medí | `with_vllm=true` en la imagen de la VM la deja lista, con la etiqueta fijada |
 
 ## 6. Checklist para correr en la L4
 
@@ -107,7 +112,7 @@ Qué debe salir (comprobaciones, no cifras prometidas):
 
 | Riesgo | Detalle | Qué hacer |
 |---|---|---|
-| **Modo restringido** | Los pods del alumno no tienen internet y `hostPath` está prohibido. La descarga de los 15 GB desde Hugging Face **fallaría**. Además la lista de imágenes permite `vllm/vllm-openai`, pero no `docker.io/...` de otros | Para el modo restringido hay que traer los pesos en la imagen de la VM y montarlos con un PVC creado por el administrador. Hoy la lección sirve para el modo `admin` |
+| **Modo restringido** | Resuelto en diseño el 2026-12-28 (ver sección 10). **No probado en una VM real** | Probar con la lista de la sección 10 |
 | `runtimeClassName` | En la VM con k3s hace falta `runtimeClassName: nvidia`. En GKE no | La lección lo explica en una pista |
 | Script desde `main` | La lección descarga `mfu-measure.sh` y el manifiesto de `main` en GitHub | Antes de publicar, fijar un commit en las dos URLs |
 | scan v0.1.0 | Proyecto joven (un solo lanzamiento, 0 estrellas el día de lectura) | La lección fija v0.1.0 y verifica el checksum |
@@ -126,3 +131,31 @@ cd "/Users/alexmarket/Desktop/Projects/Courses & Training/K8s_gpu_lab" && ~/.ixi
 ```
 
 Pide confirmación para algunos archivos. Revisar que no borre nada de más (la carpeta `4.lesson-vllm-vs-sglang` vieja).
+
+## 10. Modo restringido: cómo quedó el modelo (2026-12-28)
+
+El problema: en modo restringido los pods del alumno no tienen internet y no pueden usar `hostPath`.
+
+La solución:
+
+| Pieza | Qué hace |
+|---|---|
+| `terraform/gpu-student-vm/fetch-model.sh` | Baja Qwen2-7B-Instruct a `/opt/models/Qwen2-7B-Instruct`, con la versión fijada (commit `f2826a00ceef68f0f2b946d945ecc0477ce4450c`) y verifica el SHA-256 de cada archivo grande. Escribe `.complete` al final. Si ya está completo, no hace nada |
+| `image/` (Packer) | Con `-var with_model=true` hornea el modelo en la imagen. Sin eso, la VM lo baja al arrancar |
+| `startup.sh` | En modo restringido sirve primero el kubeconfig y después lanza `fetch-model` en segundo plano (`systemd-run`). Así `gpu-join` no espera 15 GB |
+| `restricted.yaml` | Un PersistentVolume de solo lectura (`course-models`, `hostPath: /opt/models`) con `claimRef` al PVC `student/models`. Nadie más lo puede unir. El alumno no puede crear PV ni usar `hostPath` en sus pods |
+| `course-1/manifests/vllm-qwen2-7b-local.yaml` | Monta el PVC solo lectura, usa `HF_HUB_OFFLINE=1` y arranca con un `initContainer` que espera el `.complete` |
+| `unit-1.md` | Elige el manifiesto solo: si existe el PVC `models`, usa el local |
+| `mfu-measure.sh` | Ahora toma el namespace del kubeconfig (en modo restringido es `student`) |
+| `test-restricted.sh` | 4 pruebas nuevas: montar el PVC pasa, `hostPath` se rechaza, crear PV se rechaza, borrar el PV se rechaza |
+
+Verificado hoy: la lista de archivos de Qwen2-7B-Instruct en esa versión, con tamaños y SHA-256 de los 4 pedazos de pesos (suman 15,231,271,872 bytes; mis 15,231,233,024 de pesos más las cabeceras de los archivos).
+
+Prueba en una VM real (A100 o L4, 1 hora, modo `restricted`):
+
+1. `echo restricted > tailscale/mode` y crear al alumno con `new-student.sh`.
+2. En la VM (por IAP): `journalctl -u fetch-model` y `ls -la /opt/models/Qwen2-7B-Instruct`. Debe terminar con `.complete`.
+3. En el lab: `gpu-join`, luego `kubectl get pvc models` (debe decir `Bound`).
+4. Seguir la lección 7.4. El pod debe pasar por `wait-for-model` y luego servir.
+5. Confirmar que sin internet no pasa nada raro: `kubectl exec deploy/vllm -- curl -sS -m 5 https://huggingface.co` debe fallar. (Si no hay `curl` en el contenedor, la prueba no vale.)
+6. Volver a correr `test-restricted.sh` en KWOK (hay 4 pruebas nuevas).

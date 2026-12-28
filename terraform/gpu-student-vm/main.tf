@@ -55,6 +55,7 @@ resource "google_compute_instance" "vm" {
     enable-mig   = tostring(var.enable_mig)
     student-mode = var.student_mode
     student-k8s  = file("${path.module}/restricted.yaml")
+    fetch-model  = file("${path.module}/fetch-model.sh")
   }
 
   metadata_startup_script = file("${path.module}/startup.sh")
